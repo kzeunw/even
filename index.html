@@ -210,6 +210,21 @@ details > .nuts{margin-top:10px}
 
 .toast{position:fixed;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:428px;margin-inline:auto;background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 10px 10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:500;z-index:20}
 .toast button{color:var(--bg);font-weight:700;padding:6px 10px;text-decoration:underline;text-underline-offset:2px}
+
+.sync.is-bad{color:var(--over);font-weight:600}
+.banner-acts{display:flex;gap:6px;flex:none}
+.note{font-size:16px;height:44px;width:100%;min-width:0;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--bg)}
+.note::placeholder{color:var(--muted)}
+.day-rows dd{overflow-wrap:anywhere;min-width:0}
+.prefs .btn-quiet{justify-self:start}
+/* longer view: one column per week with Monday at the top and the newest week on the right */
+.cal,.cal-months{--w:13;display:grid;gap:2px;max-width:calc(var(--w) * 24px)}
+.cal{grid-template-rows:repeat(7,auto);grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);touch-action:pan-y;cursor:pointer;border-radius:4px}
+.cal .cell{height:auto;aspect-ratio:1;border-radius:2px;min-width:0}
+.cal .cell.is-out{visibility:hidden}
+.cal .cell.is-sel{outline:1.5px solid var(--ink);outline-offset:1px}
+.cal-months{grid-template-columns:repeat(var(--w),minmax(0,1fr));font-size:11px;color:var(--muted);height:14px;margin-bottom:-6px}
+.cal-months span{white-space:nowrap;line-height:14px}
 </style>
 </head>
 <body>
@@ -217,7 +232,7 @@ details > .nuts{margin-top:10px}
 <div class="app">
   <header class="top">
     <h1>Even Keel</h1>
-    <span class="sync">Saved on this device</span>
+    <span class="sync" id="sync">Saved on this device</span>
   </header>
 
   <div class="tabs" role="tablist" aria-label="Views">
@@ -228,6 +243,14 @@ details > .nuts{margin-top:10px}
 
   <main>
     <div class="view" id="view-log" role="tabpanel" aria-labelledby="tab-log">
+      <div class="banner" id="backup-banner" hidden>
+        <span id="backup-banner-text"></span>
+        <span class="banner-acts">
+          <button type="button" class="btn-quiet" id="backup-now">Back up</button>
+          <button type="button" class="btn-quiet" id="backup-later">Later</button>
+        </span>
+      </div>
+
       <div class="datenav">
         <button type="button" id="prev-day" aria-label="Previous day">&#8249;</button>
         <div class="date">
@@ -287,6 +310,33 @@ details > .nuts{margin-top:10px}
         </div>
       </section>
 
+      <section class="panel" aria-labelledby="hist-h">
+        <h2 id="hist-h">Longer view <small id="hist-range"></small></h2>
+        <div class="prefs">
+          <label for="hist-key">Show
+            <select id="hist-key"></select>
+          </label>
+          <label for="hist-weeks">Over
+            <select id="hist-weeks">
+              <option value="13">3 months</option>
+              <option value="26">6 months</option>
+              <option value="53">1 year</option>
+            </select>
+          </label>
+        </div>
+        <div class="cal-months" id="cal-months" aria-hidden="true"></div>
+        <div class="cal" id="cal" tabindex="0" role="group" aria-label="One square per day, one column per week. Use the arrow keys to pick a day."></div>
+        <div class="day-detail" aria-live="polite">
+          <div class="day-head">
+            <b id="hist-day"></b>
+            <button type="button" class="btn-quiet" id="hist-open">Open</button>
+          </div>
+          <p class="hint" id="hist-note" hidden></p>
+        </div>
+        <div class="subhead">By month</div>
+        <div class="nuts" id="hist-months"></div>
+      </section>
+
       <section class="panel" aria-labelledby="gaps-h">
         <h2 id="gaps-h">Nutrients <small>last 2 weeks</small></h2>
         <div class="nuts" id="gaps"></div>
@@ -301,11 +351,9 @@ details > .nuts{margin-top:10px}
 
       <div class="foot">
         <button type="button" class="btn-quiet" id="example-on" hidden>Show an example with sample data</button>
-        <button type="button" class="btn-quiet" id="backup">Download backup</button>
-        <button type="button" class="btn-quiet" id="restore">Restore from backup</button>
-        <input type="file" id="restore-file" accept="application/json,.json" aria-label="Backup file" hidden>
-        <p class="hint" id="backup-note">Your journal lives only in this browser on this device. Download a backup now and then.</p>
-      </div>    </div>
+        <p class="hint">Backup and restore are on the Settings tab.</p>
+      </div>
+    </div>
 
     <div class="view" id="view-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
       <section class="panel" id="gem" aria-labelledby="gem-h">
@@ -321,6 +369,8 @@ details > .nuts{margin-top:10px}
             <input id="gem-backup" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
           </label>
           <p class="hint">Create a key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. The key is stored only in this browser and sent only to Google. What you type into the food log is sent to Google for analysis. Leave the backup model empty to use only the first one.</p>
+          <button type="button" class="btn-quiet" id="gem-test">Test key and models</button>
+          <p class="hint" id="gem-test-note" role="status"></p>
         </div>
       </section>
 
@@ -363,6 +413,17 @@ details > .nuts{margin-top:10px}
         <div class="goals" id="goals-list"></div>
         <p class="hint">Leave a box empty to use the standard goal shown in grey. Carbs, fat, saturated fat and added sugar follow your calorie goal unless you set them yourself. Every goal is an amount to get from food, drink and supplements; the vitamin D goal assumes little sun, which the app cannot track. Nutrient amounts are AI estimates, not lab values.</p>
         <button type="button" class="btn-quiet" id="goals-reset" hidden>Reset all to standard</button>
+      </section>
+
+      <section class="panel" id="data" aria-labelledby="data-h">
+        <h2 id="data-h">Your data <small id="data-summary"></small></h2>
+        <p class="hint">Your journal lives only in this browser on this device. Download a backup now and then; the Gemini key is never part of it.</p>
+        <p class="hint" id="backup-last"></p>
+        <button type="button" class="btn-quiet" id="backup">Download backup</button>
+        <button type="button" class="btn-quiet" id="restore">Restore from backup</button>
+        <input type="file" id="restore-file" accept="application/json,.json" aria-label="Backup file" hidden>
+        <p class="hint" id="restore-note" role="status"></p>
+        <p class="hint" id="persist-note"></p>
       </section>
     </div>
   </main>
@@ -450,6 +511,7 @@ details > .nuts{margin-top:10px}
   var STORE_KEY = 'dailyfive.v1'; // the app's first name; kept so journals saved before the rename still load
   var DAYS_SHOWN = 14, CELL_GAP = 3; // columns in the patterns grid and the space between them, in px
   var MAX_PRESETS = 30;
+  var NOTE_MAX = 200; // characters in a day's note
   var WEEK_GOAL = 4; // exercise and piano days aimed for in a week, until the person picks their own
   // Patterns, nutrients: a day is short on a nutrient under SHORT_AT of its goal, and a nutrient is
   // listed when that happens on at least half of the counted days. Fewer than GAP_MIN_DAYS says nothing.
@@ -462,8 +524,11 @@ details > .nuts{margin-top:10px}
     date: today(),
     tab: 'log',
     sel: DAYS_SHOWN - 1,
+    hist: { key: 'mood', weeks: 13, sel: today() }, // the longer view: what it shows, over how many weeks, and the day picked in it
     example: false
   };
+  var saveOk = true, saveWarned = false; // whether the last write to this device's storage went through
+  var noteTimer = 0;
   var busy = {};      // meal id -> true while Claude is analysing
   var errs = {};      // meal id -> error code from the last attempt
   var errNote = {};   // meal id -> what the service itself said about that failure
@@ -495,7 +560,7 @@ details > .nuts{margin-top:10px}
   }
   function logged(d) {
     if (!d) return false;
-    return d.diet != null || d.sleep != null || d.energy != null || d.fatigue != null || d.mood != null || d.exercise != null || !!d.piano || !!(d.meals && d.meals.length);
+    return d.diet != null || d.sleep != null || d.energy != null || d.fatigue != null || d.mood != null || d.exercise != null || !!d.piano || !!d.note || !!(d.meals && d.meals.length);
   }
   // Energy replaced an earlier Fatigue rating that ran the other way (1 = none, TOP = heavy).
   // A day saved back then still holds "fatigue" and is read as its mirror image.
@@ -513,11 +578,13 @@ details > .nuts{margin-top:10px}
 
   /* ---------- storage: this device first, then the synced store ---------- */
   function loadLocal() {
+    var text = null;
+    try { text = localStorage.getItem(STORE_KEY); } catch (e) { saveOk = false; /* storage blocked: run in memory, and say so */ }
     try {
-      var raw = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+      var raw = JSON.parse(text || 'null');
       if (raw && raw.days) S.days = raw.days;
       if (raw && raw.settings) S.settings = normSettings(raw.settings);
-    } catch (e) { /* storage blocked: run in memory */ }
+    } catch (e2) { /* unreadable: start empty */ }
     trimOld();
   }
   // Per-food figures are only looked at for recent days and are the bulk of what a day stores,
@@ -547,8 +614,109 @@ details > .nuts{margin-top:10px}
     function perWeek(v) { v = Math.round(+v); return v >= 1 && v <= 7 ? v : WEEK_GOAL; }
     return { goals: goals, ref: r && REF[r.ref] ? r.ref : 'dv', presets: presets, week: { exercise: perWeek(wk.exercise), piano: perWeek(wk.piano) }, t: r && r.t || 0 };
   }
+  // A write can fail: storage full, or blocked by the browser. The header then stops claiming
+  // the journal is saved, and the first failure also says what to do about it.
   function saveLocal() {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify({ days: S.days, settings: S.settings })); } catch (e) { /* ignore */ }
+    var ok = true;
+    try { localStorage.setItem(STORE_KEY, JSON.stringify({ days: S.days, settings: S.settings })); } catch (e) { ok = false; }
+    if (ok !== saveOk) { saveOk = ok; setSync(); }
+    if (ok) saveWarned = false;
+    else if (!saveWarned) { saveWarned = true; toast('Could not save on this device. Download a backup in Settings so nothing is lost.'); }
+    return ok;
+  }
+  function setSync() {
+    var s = $('sync');
+    s.textContent = saveOk ? 'Saved on this device' : 'Not saved: storage full or blocked';
+    s.className = 'sync' + (saveOk ? '' : ' is-bad');
+  }
+  // Browsers may clear a site's storage when the device runs short of space unless the site has
+  // asked to be kept. Asked once, at the first entry, so any permission prompt follows a tap.
+  var persistAsked = false;
+  function askPersist() {
+    if (persistAsked) return;
+    persistAsked = true;
+    try {
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then(renderPersist, function () { /* ignore */ });
+    } catch (e) { /* ignore */ }
+  }
+  function renderPersist() {
+    var note = $('persist-note');
+    var unsure = 'This browser may clear the journal if the device runs short of space, so keep a recent backup.';
+    if (!(navigator.storage && navigator.storage.persisted)) { note.textContent = unsure; return; }
+    navigator.storage.persisted().then(function (kept) {
+      note.textContent = kept ? 'This browser has agreed not to clear the journal to free up space.' : unsure;
+    }, function () { note.textContent = unsure; });
+  }
+  // When the last backup was downloaded, and until when a reminder was put off. Kept apart from
+  // the journal so that restoring a backup does not count as making one.
+  var BACKUP_KEY = 'dailyfive.backup';
+  var BACKUP_EVERY = 14, BACKUP_MIN_DAYS = 7, BACKUP_LATER = 3; // days between reminders, logged days before the first, days a "Later" lasts
+  var B = { at: 0, later: 0 };
+  function loadBackupMeta() {
+    try {
+      var b = JSON.parse(localStorage.getItem(BACKUP_KEY) || 'null');
+      if (b) { B.at = +b.at || 0; B.later = +b.later || 0; }
+    } catch (e) { /* storage blocked */ }
+  }
+  function saveBackupMeta() { try { localStorage.setItem(BACKUP_KEY, JSON.stringify(B)); } catch (e) { /* ignore */ } }
+  function changedSince(t) {
+    if ((S.settings.t || 0) > t) return true;
+    return Object.keys(S.days).some(function (k) { return S.days[k] && (S.days[k].t || 0) > t; });
+  }
+  function agoText(ms) {
+    var n = Math.floor((Date.now() - ms) / 864e5);
+    return n < 1 ? 'less than a day ago' : n === 1 ? '1 day ago' : n + ' days ago';
+  }
+  function renderBackup() {
+    var now = Date.now(), n = Object.keys(S.days).filter(function (k) { return logged(S.days[k]); }).length;
+    var changed = changedSince(B.at);
+    $('data-summary').textContent = n + (n === 1 ? ' day logged' : ' days logged');
+    $('backup-last').textContent = B.at
+      ? 'Last backup: ' + agoText(B.at) + (changed ? ', with changes since.' : '. Nothing has changed since.')
+      : n ? 'No backup has been downloaded on this device yet.' : '';
+    var due = n >= BACKUP_MIN_DAYS && changed && now - B.at > BACKUP_EVERY * 864e5 && now > B.later;
+    $('backup-banner').hidden = !due;
+    if (due) $('backup-banner-text').textContent = B.at ? 'Last backup was ' + agoText(B.at) + '.' : n + ' days logged and no backup yet.';
+  }
+  function downloadBackup() {
+    var json = JSON.stringify({ app: 'even-keel', days: S.days, settings: S.settings }, null, 1);
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+    a.download = 'even-keel-' + today() + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+    B.at = Date.now(); B.later = 0; saveBackupMeta(); renderBackup();
+  }
+  // A day read from a backup file, reduced to the fields and value ranges the app itself writes.
+  // Anything else in the file is dropped; a day that is not an object at all comes back as null.
+  function cleanDay(r) {
+    if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
+    var d = { meals: [], t: +r.t > 0 && isFinite(+r.t) ? +r.t : 0 }, seen = {};
+    ['diet', 'sleep', 'energy', 'mood', 'fatigue'].forEach(function (k) {
+      if (typeof r[k] === 'number' && isFinite(r[k])) d[k] = Math.max(1, Math.min(5, Math.round(r[k]))); // 5: the top of an earlier version's scale
+    });
+    if (r.exercise === 'home' || r.exercise === 'cardio' || r.exercise === 'both') d.exercise = r.exercise;
+    if (r.piano === true || r.piano === 1) d.piano = true;
+    if (typeof r.note === 'string' && r.note.trim()) d.note = r.note.trim().slice(0, NOTE_MAX);
+    if (Array.isArray(r.meals)) r.meals.slice(0, 100).forEach(function (m) {
+      if (!m || typeof m !== 'object' || typeof m.text !== 'string' || !m.text.trim()) return;
+      var id = typeof m.id === 'string' && m.id && !seen[m.id] ? m.id : uid();
+      seen[id] = true;
+      var q = { id: id, at: +m.at > 0 && isFinite(+m.at) ? +m.at : 0, text: m.text.slice(0, 2000), items: [], n: null };
+      if (Array.isArray(m.items)) m.items.slice(0, 30).forEach(function (i) {
+        var name = i && typeof i.name === 'string' ? i.name.slice(0, 60) : '';
+        if (!name) return;
+        var it = { name: name, amount: typeof i.amount === 'string' ? i.amount.slice(0, 40) : '' };
+        var n = cleanNuts(i.n, true); if (n) it.n = n;
+        q.items.push(it);
+      });
+      if (m.n && typeof m.n === 'object') q.n = cleanNuts(m.n);
+      if (typeof m.ps === 'string') q.ps = m.ps;
+      if (m.whole) q.whole = 1;
+      if (m.p && !q.n) q.p = 1;
+      d.meals.push(q);
+    });
+    return d;
   }
   function day(date, create) {
     var d = S.days[date];
@@ -558,6 +726,7 @@ details > .nuts{margin-top:10px}
   function touch(date) {
     S.days[date].t = Date.now();
     saveLocal();
+    askPersist();
     queueWrite(date);
   }
   function queueWrite() { /* this version keeps everything on the device */ }
@@ -583,6 +752,41 @@ details > .nuts{margin-top:10px}
     $('food-note').textContent = G.key
       ? 'Add each meal as you go. Gemini estimates its nutrients and the totals below update.'
       : 'Add your Gemini API key in the Settings tab to get nutrient estimates. Entries are saved either way.';
+  }
+  // Asks Google about each model by name. That needs a working key and costs nothing, so it
+  // checks the key and both names without sending any food text.
+  function checkModel(model) {
+    var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model);
+    return fetch(url, { headers: { 'x-goog-api-key': G.key } }).then(function (res) {
+      return res.json().catch(function () { return null; }).then(function (body) {
+        if (res.ok) {
+          var can = body && body.supportedGenerationMethods;
+          return Array.isArray(can) && can.indexOf('generateContent') < 0 ? 'unfit' : 'ok';
+        }
+        var msg = String(body && body.error && body.error.message || '');
+        return res.status === 404 ? 'model'
+          : res.status === 401 || res.status === 403 || (res.status === 400 && /api key/i.test(msg)) ? 'key'
+          : res.status === 429 ? 'quota' : 'failed';
+      });
+    }, function () { return 'network'; });
+  }
+  var TEST_TEXT = { ok: 'exists', model: 'is not a model name Google knows', unfit: 'exists but cannot be used for estimates', quota: 'could not be checked, the quota is used up', failed: 'could not be checked' };
+  function testGemini() {
+    var note = $('gem-test-note'), btn = $('gem-test');
+    if (!G.key) { note.textContent = 'Enter an API key first.'; return; }
+    var models = [G.model || DEFAULT_MODEL];
+    if (G.backup && G.backup !== models[0]) models.push(G.backup);
+    btn.disabled = true; note.textContent = 'Checking with Google…';
+    Promise.all(models.map(checkModel)).then(function (res) {
+      btn.disabled = false;
+      if (res.indexOf('network') >= 0) { note.textContent = 'Could not reach Google. Check the connection and try again.'; return; }
+      if (res.indexOf('key') >= 0) { note.textContent = 'Google rejected the API key.'; return; }
+      // an answer about a model, found or not, is only given to a working key
+      var accepted = res.some(function (r) { return r === 'ok' || r === 'model' || r === 'unfit'; });
+      note.textContent = (accepted ? 'Google accepted the key. ' : '') + models.map(function (m, i) {
+        return (i ? 'Backup model ' : 'Model ') + m + ' ' + TEST_TEXT[res[i]] + '.';
+      }).join(' ');
+    });
   }
   /* ---------- log view ---------- */
   function buildRatings() {
@@ -624,6 +828,16 @@ details > .nuts{margin-top:10px}
     prow.appendChild(pb);
     root.appendChild(prow);
 
+    var nrow = el('div', 'row');
+    var nname = el('label', 'row-name', 'Note'); nname.htmlFor = 'day-note';
+    var nbox = el('input', 'note'); nbox.id = 'day-note'; nbox.type = 'text';
+    nbox.maxLength = NOTE_MAX; nbox.autocomplete = 'off'; nbox.placeholder = 'Optional, e.g. travelling, a cold';
+    nrow.appendChild(nname); nrow.appendChild(nbox);
+    root.appendChild(nrow);
+    // saved a moment after the typing stops, and at once when the box is left
+    nbox.addEventListener('input', function () { clearTimeout(noteTimer); noteTimer = setTimeout(saveNote, 600); });
+    nbox.addEventListener('change', saveNote);
+
     root.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
       var d = day(S.date, true);
@@ -659,6 +873,24 @@ details > .nuts{margin-top:10px}
     EXERCISE.forEach(function (x) { $('ex-' + x.k).setAttribute('aria-checked', d.exercise === x.k ? 'true' : 'false'); });
     $('piano').setAttribute('aria-pressed', d.piano ? 'true' : 'false');
     $('piano-text').textContent = d.piano ? 'Practised' : 'Not practised';
+  }
+  // The note box remembers which day its text belongs to, so text typed just before the day
+  // changes (by the arrows, or at midnight) is still saved to the day it was written for.
+  function saveNote() {
+    clearTimeout(noteTimer);
+    var box = $('day-note'), date = box.dataset.date;
+    if (!date) return;
+    var text = box.value.trim().slice(0, NOTE_MAX), d = day(date);
+    if (text === (d && d.note || '')) return;
+    d = day(date, true);
+    if (text) d.note = text; else delete d.note;
+    touch(date);
+  }
+  function renderNote() {
+    var box = $('day-note'), moved = box.dataset.date !== S.date;
+    if (moved) saveNote();
+    box.dataset.date = S.date;
+    if (moved || document.activeElement !== box) { var d = day(S.date); box.value = d && d.note || ''; } // never rewritten under the cursor
   }
 
   var ERR_TEXT = {
@@ -930,7 +1162,7 @@ details > .nuts{margin-top:10px}
   }
   function renderLog() {
     if (editing && editing.date !== S.date) { editing = null; $('food-text').value = ''; } // an edit does not follow to another day
-    renderEdit(); renderDate(); renderRatings(); renderMeals(); renderNutrients();
+    renderEdit(); renderDate(); renderRatings(); renderNote(); renderMeals(); renderNutrients(); renderBackup();
     autoSplit();
   }
 
@@ -1015,8 +1247,28 @@ details > .nuts{margin-top:10px}
     if (a >= 0 && b > a) { try { return JSON.parse(text.slice(a, b + 1)); } catch (e2) { /* fall through */ } }
     throw { code: 'invalid_json' };
   }
+  // The shape the reply must have, sent with each request so Gemini cannot answer with loose text
+  // or leave a nutrient out. If Google refuses a request that carries it, requests go without it
+  // from then on, as they did before, and the reply is still checked by cleanResult.
+  var noSchema = false;
+  function replySchema() {
+    var props = {};
+    NUTS.forEach(function (n) { props[n.k] = { type: 'number' }; });
+    return {
+      type: 'object', required: ['items'],
+      properties: { items: { type: 'array', items: {
+        type: 'object', required: ['name', 'amount', 'nutrients'],
+        properties: {
+          name: { type: 'string' }, amount: { type: 'string' },
+          nutrients: { type: 'object', properties: props, required: NUTS.map(function (n) { return n.k; }) }
+        }
+      } } }
+    };
+  }
   var TRY_MS = 45000, ROUNDS = 3; // one attempt may take this long; a round asks the first model, then the backup
   function askGemini(text, model) {
+    var config = { responseMimeType: 'application/json', temperature: 0.2 }, withSchema = !noSchema;
+    if (withSchema) config.responseJsonSchema = replySchema();
     var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
     var ctl = typeof AbortController === 'function' ? new AbortController() : null;
     var timer = setTimeout(function () { if (ctl) ctl.abort(); }, TRY_MS);
@@ -1027,7 +1279,7 @@ details > .nuts{margin-top:10px}
       signal: ctl ? ctl.signal : undefined,
       body: JSON.stringify({
         contents: [{ role: 'user', parts: [{ text: promptFor(text) }] }],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0.2 }
+        generationConfig: config
       })
     }).then(function (res) {
       return res.json().catch(function (e) {
@@ -1036,6 +1288,7 @@ details > .nuts{margin-top:10px}
       }).then(function (body) {
         if (!res.ok) {
           var msg = String(body && body.error && body.error.message || '');
+          if (res.status === 400 && withSchema && !/api key/i.test(msg)) { noSchema = true; return askGemini(text, model); }
           var code = res.status === 429 ? 'quota'
             : res.status === 404 ? 'model'
             : res.status === 401 || res.status === 403 || (res.status === 400 && /api key/i.test(msg)) ? 'key'
@@ -1241,6 +1494,17 @@ details > .nuts{margin-top:10px}
     for (i = 0; i < n; i++) { var a = xs[i] - mx, b = ys[i] - my; sxy += a * b; sxx += a * a; syy += b * b; }
     return sxx && syy ? sxy / Math.sqrt(sxx * syy) : null;
   }
+  // How strong a correlation over n pairs has to be before it is listed. Around 80 pairs of
+  // numbers are compared, so a bar of 0.3 alone lets chance through: with 7 days, pure noise
+  // clears it about half the time. A link is listed only when noise would produce one that
+  // strong less than 1 time in 100 (two-sided t-test), and never under 0.3 however many days
+  // there are. That works out near 0.87 at 7 pairs, 0.66 at 14, 0.46 at 30 and 0.33 at 60.
+  function rNeeded(n) {
+    var df = n - 2, z = 2.5758, z3 = z * z * z, z5 = z3 * z * z, z7 = z5 * z * z;
+    // the 99.5% point of Student's t, from the normal one (Cornish-Fisher); within 1% from 5 degrees of freedom up
+    var t = z + (z3 + z) / (4 * df) + (5 * z5 + 16 * z3 + 3 * z) / (96 * df * df) + (3 * z7 + 19 * z5 + 17 * z3 - 15 * z) / (384 * df * df * df);
+    return Math.max(0.3, t / Math.sqrt(df + t * t));
+  }
   function findLinks(days) {
     var dates = Object.keys(days).filter(function (d) { return DATE_RE.test(d) && logged(days[d]); }).sort();
     // same: both numbers from one day. next: the first number from one day, the second from the day after.
@@ -1253,7 +1517,7 @@ details > .nuts{margin-top:10px}
       });
       if (xs.length < 7) return;
       var r = pearson(xs, ys);
-      if (r != null && Math.abs(r) >= 0.3) (lag ? next : same).push({ a: a, b: b, lag: lag, r: r, n: xs.length });
+      if (r != null && Math.abs(r) >= rNeeded(xs.length)) (lag ? next : same).push({ a: a, b: b, lag: lag, r: r, n: xs.length });
     }
     KEYS.forEach(function (a, i) {
       KEYS.forEach(function (b, j) {
@@ -1347,11 +1611,12 @@ details > .nuts{margin-top:10px}
   // entries added later to past days. Changing a goal, restoring a backup or receiving days from
   // another device works them out again straight away.
   var SNAP_KEY = 'dailyfive.patterns', snap = null;
+  var SNAP_V = 2; // goes up when the rules change, so a result kept from the old rules is not shown
   var AT_MIDNIGHT = ' Updates once a day at midnight, so today is not counted yet.';
   function buildSnap(days, t) {
     var past = {};
     Object.keys(days).forEach(function (k) { if (k < t) past[k] = days[k]; });
-    return { d: t, gaps: nutrientGaps(past, windowDates()), links: findLinks(past) };
+    return { v: SNAP_V, d: t, gaps: nutrientGaps(past, windowDates()), links: findLinks(past) };
   }
   function daily() {
     var t = today();
@@ -1359,7 +1624,7 @@ details > .nuts{margin-top:10px}
     if (!snap) {
       try {
         var s = JSON.parse(localStorage.getItem(SNAP_KEY) || 'null');
-        if (s && s.d === t && s.gaps && s.links && s.links.same && s.links.next) return snap = s;
+        if (s && s.v === SNAP_V && s.d === t && s.gaps && s.links && s.links.same && s.links.next) return snap = s;
       } catch (e) { /* storage blocked or unreadable: work it out again */ }
     }
     snap = buildSnap(S.days, t);
@@ -1434,6 +1699,7 @@ details > .nuts{margin-top:10px}
     axis.appendChild(el('span', '', shortDate(dates[DAYS_SHOWN / 2 - 1])));
     axis.appendChild(el('span', '', 'Today'));
     renderSelection();
+    renderHistory();
     // the two sections below change once a day; the example is always worked out fresh
     var once = S.example ? buildSnap(days, today()) : daily();
     renderGaps(once.gaps);
@@ -1459,7 +1725,7 @@ details > .nuts{margin-top:10px}
           box.appendChild(row);
         });
       });
-      note.textContent = 'Correlations across ' + res.count + ' logged days. Sleep is the night before the day it is rated on, so a next-day link to sleep is about the night in between. With few days these swing a lot, and a link is a hint to test, not proof of cause.' + AT_MIDNIGHT;
+      note.textContent = 'Correlations across ' + res.count + ' logged days. Only links that chance alone would rarely produce are listed, so the fewer days there are, the stronger a link has to be to show. Sleep is the night before the day it is rated on, so a next-day link to sleep is about the night in between. A link is a hint to test, not proof of cause.' + AT_MIDNIGHT;
     }
     var realCount = Object.keys(S.days).filter(function (d) { return logged(S.days[d]); }).length;
     $('example-on').hidden = S.example || realCount >= 7;
@@ -1480,11 +1746,120 @@ details > .nuts{margin-top:10px}
       .concat([
         ['K : Na', ratio != null ? fmtRatio(ratio) + ' : 1' : '–'],
         ['Exercise', has ? EX_TEXT[rec.exercise] || 'None' : '–'],
-        ['Piano', has ? (rec.piano ? 'Yes' : 'No') : '–']
+        ['Piano', has ? (rec.piano ? 'Yes' : 'No') : '–'],
+        ['Note', has && rec.note ? rec.note : '–']
       ]).forEach(function (p) {
         out.appendChild(el('dt', '', p[0])); out.appendChild(el('dd', '', p[1]));
       });
     $('open-day').hidden = S.example;
+  }
+
+  /* ---------- patterns view: the longer view ---------- */
+  // One measure at a time over 3, 6 or 12 months: a square per day, then one line per month.
+  var HIST_KEYS = KEYS.concat(['score']);
+  var HIST_NAMES = { score: 'Day score' };
+  KEYS.forEach(function (k) { HIST_NAMES[k] = NAMES[k]; });
+  function mondayOf(s) { var d = parse(s); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return fmtDate(d); }
+  function histStart() { return addDays(mondayOf(today()), -(S.hist.weeks - 1) * 7); }
+  function histVal(days, k, date) { return k === 'score' ? dayScore(days[date]) : val(days, k, date); }
+  // which step of the shared 1-4 ramp a value is drawn in
+  function histLevel(k, v) {
+    if (v == null) return null;
+    if (BINARY[k]) return v === 1 ? 'on' : null;
+    if (k === 'kna') return knaLevel(v);
+    if (k === 'score') return Math.max(1, Math.min(TOP, Math.round(v / SCORE_MAX * TOP)));
+    return v;
+  }
+  function histText(days, k, date) {
+    var d = days[date];
+    if (!logged(d)) return 'no entry';
+    if (k === 'score') { var s = dayScore(d); return s == null ? 'no day score, it needs all four ratings' : 'day score ' + fmtScore(s) + ' of ' + SCORE_MAX; }
+    if (k === 'kna') { var r = kna(d); return 'K : Na ' + (r == null ? '–' : fmtRatio(r) + ' : 1'); }
+    if (BINARY[k]) return NAMES[k].toLowerCase() + (val(days, k, date) === 1 ? ' done' : ' not done');
+    var v = rating(d, k);
+    return NAMES[k].toLowerCase() + ' ' + (v == null ? 'not rated' : v + ' of ' + TOP);
+  }
+  // One measure over one calendar month, up to today: the figure to show and how full its bar is
+  function monthStat(days, k, ym) {
+    var dates = [], d = ym + '-01', t = today();
+    while (d.slice(0, 7) === ym && d <= t) { dates.push(d); d = addDays(d, 1); }
+    var n = dates.filter(function (x) { return logged(days[x]); }).length;
+    if (!n) return null;
+    if (BINARY[k]) {
+      var on = countOn(days, k, dates);
+      return { b: String(on), rest: ' of ' + n + ' logged days', frac: on / n };
+    }
+    if (k === 'kna') {
+      var r = knaMean(days, k, dates);
+      return r == null ? null : { b: fmtRatio(r) + ' : 1', rest: ' · target ' + KNA_TARGET + ' : 1', frac: r / KNA_TARGET };
+    }
+    var sum = 0, c = 0;
+    dates.forEach(function (x) { var v = histVal(days, k, x); if (v != null) { sum += v; c++; } });
+    if (!c) return null;
+    return { b: (sum / c).toFixed(1), rest: ' avg · ' + c + (c === 1 ? ' day' : ' days'), frac: sum / c / (k === 'score' ? SCORE_MAX : TOP) };
+  }
+  function renderHistory() {
+    var days = source(), k = S.hist.key, W = S.hist.weeks, t = today(), start = histStart();
+    if (S.hist.sel < start || S.hist.sel > t) S.hist.sel = t;
+    $('hist-key').value = k; $('hist-weeks').value = W;
+    var first = parse(start), o = { day: 'numeric', month: 'short' };
+    if (first.getFullYear() !== new Date().getFullYear()) o.year = 'numeric';
+    $('hist-range').textContent = 'since ' + first.toLocaleDateString(undefined, o);
+
+    var cal = $('cal'), heads = $('cal-months'), yms = [];
+    cal.textContent = ''; heads.textContent = '';
+    cal.style.setProperty('--w', W); heads.style.setProperty('--w', W);
+    for (var i = 0; i < W * 7; i++) {
+      var date = addDays(start, i), c = el('div', 'cell');
+      if (date > t) c.className += ' is-out';
+      else {
+        c.dataset.date = date;
+        var lv = histLevel(k, histVal(days, k, date));
+        if (lv != null) c.dataset.v = lv;
+        if (yms.indexOf(date.slice(0, 7)) < 0) yms.push(date.slice(0, 7));
+        // a month is named above the week its first day falls in; too near the right edge of a year's worth there is no room
+        var col = Math.floor(i / 7);
+        if (date.slice(8) === '01' && (W <= 26 || col < W - 2)) {
+          var head = el('span', '', parse(date).toLocaleDateString(undefined, { month: 'short' }));
+          head.style.gridColumn = String(col + 1);
+          heads.appendChild(head);
+        }
+      }
+      cal.appendChild(c);
+    }
+    renderHistSel();
+
+    var box = $('hist-months'); box.textContent = '';
+    yms.reverse().forEach(function (ym) {
+      var st = monthStat(days, k, ym); if (!st) return;
+      var m = parse(ym + '-01'), mo = { month: 'long' };
+      if (m.getFullYear() !== new Date().getFullYear()) mo.year = 'numeric';
+      var name = m.toLocaleDateString(undefined, mo), pct = Math.round(Math.min(1, st.frac) * 100);
+      var row = el('div', 'nut');
+      row.appendChild(el('span', '', name));
+      var v = el('span', 'nut-val');
+      v.appendChild(el('b', '', st.b)); v.appendChild(document.createTextNode(st.rest));
+      row.appendChild(v);
+      var bar = el('div', 'bar');
+      bar.setAttribute('role', 'meter'); bar.setAttribute('aria-label', HIST_NAMES[k] + ' in ' + name);
+      bar.setAttribute('aria-valuemin', '0'); bar.setAttribute('aria-valuemax', '100'); bar.setAttribute('aria-valuenow', String(pct));
+      bar.setAttribute('aria-valuetext', st.b + st.rest);
+      var fill = el('i'); fill.style.width = pct + '%';
+      bar.appendChild(fill); row.appendChild(bar);
+      box.appendChild(row);
+    });
+    if (!box.firstChild) box.appendChild(el('p', 'hint', 'Nothing to show for this period yet.'));
+  }
+  function renderHistSel() {
+    var days = source(), date = S.hist.sel, cal = $('cal');
+    var old = cal.querySelector('.is-sel'), now = cal.querySelector('[data-date="' + date + '"]');
+    if (old) old.classList.remove('is-sel');
+    if (now) now.classList.add('is-sel');
+    $('hist-day').textContent = dayLabel(date) + ' · ' + histText(days, S.hist.key, date);
+    var rec = days[date], note = $('hist-note');
+    note.hidden = !(rec && rec.note);
+    note.textContent = rec && rec.note || '';
+    $('hist-open').hidden = S.example;
   }
   function renderAll() { renderLog(); if (S.tab === 'patterns') renderPatterns(); }
 
@@ -1495,7 +1870,9 @@ details > .nuts{margin-top:10px}
       $('tab-' + t).setAttribute('aria-selected', tab === t ? 'true' : 'false');
       $('view-' + t).hidden = tab !== t;
     });
-    if (tab === 'patterns') renderPatterns(); else if (tab === 'log') renderLog(); else renderGoals();
+    if (tab === 'patterns') renderPatterns();
+    else if (tab === 'log') renderLog();
+    else { renderGoals(); renderBackup(); renderPersist(); }
   }
   function wire() {
     $('tab-log').onclick = function () { setTab('log'); };
@@ -1613,53 +1990,95 @@ details > .nuts{margin-top:10px}
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') resumePending(); });
     window.addEventListener('online', resumePending);
 
-    $('backup').onclick = function () {
-      var json = JSON.stringify({ app: 'even-keel', days: S.days, settings: S.settings }, null, 1);
-      var a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-      a.download = 'even-keel-' + today() + '.json';
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
-    };
+    $('gem-test').onclick = testGemini;
+
+    $('backup').onclick = downloadBackup;
+    $('backup-now').onclick = downloadBackup;
+    $('backup-later').onclick = function () { B.later = Date.now() + BACKUP_LATER * 864e5; saveBackupMeta(); renderBackup(); };
     $('restore').onclick = function () { $('restore-file').click(); };
     $('restore-file').onchange = function () {
-      var f = this.files && this.files[0], note = $('backup-note');
+      var f = this.files && this.files[0], note = $('restore-note');
       if (!f) return;
+      this.value = '';
+      if (f.size > 50e6) { note.textContent = 'That file is too large to be an Even Keel backup.'; return; }
       var rd = new FileReader();
+      rd.onerror = function () { note.textContent = 'That file could not be read.'; };
       rd.onload = function () {
-        try {
-          var data = JSON.parse(rd.result), n = 0;
-          if (!data || typeof data.days !== 'object' || !data.days) throw 0;
-          Object.keys(data.days).forEach(function (k) {
-            var r = data.days[k], l = S.days[k];
-            if (!DATE_RE.test(k) || !r || typeof r !== 'object') return;
-            if (!l || (r.t || 0) > (l.t || 0)) {
-              if (!Array.isArray(r.meals)) r.meals = [];
-              S.days[k] = r; n++;
-            }
-          });
-          // goals, weekly targets and saved meals come along when the backup's are the newer ones
-          if (data.settings && typeof data.settings === 'object' && (data.settings.t || 0) > (S.settings.t || 0)) {
-            S.settings = normSettings(data.settings); renderGoals(); renderPresets(); renderWeek();
-          }
-          staleSnap(); saveLocal(); renderAll();
-          note.textContent = n +(n === 1 ? ' day' : ' days') + ' restored. Newer entries already on this device were kept.';
-        } catch (e) { note.textContent = 'That file is not an Even Keel backup.'; }
+        // The whole file is checked before anything is taken from it: every day is rebuilt from
+        // the fields the app knows (cleanDay), and days it cannot make sense of are left out.
+        var data = null, got = {}, n = 0, bad = 0;
+        try { data = JSON.parse(rd.result); } catch (e) { /* not JSON */ }
+        if (!data || typeof data !== 'object' || !data.days || typeof data.days !== 'object' || Array.isArray(data.days)) {
+          note.textContent = 'That file is not an Even Keel backup.'; return;
+        }
+        Object.keys(data.days).forEach(function (k) {
+          var r = DATE_RE.test(k) && fmtDate(parse(k)) === k ? cleanDay(data.days[k]) : null;
+          if (r) got[k] = r; else bad++;
+        });
+        Object.keys(got).forEach(function (k) {
+          var l = S.days[k];
+          if (!l || got[k].t > (l.t || 0)) { S.days[k] = got[k]; n++; }
+        });
+        // goals, weekly targets and saved meals come along when the backup's are the newer ones
+        if (data.settings && typeof data.settings === 'object' && !Array.isArray(data.settings) && (+data.settings.t || 0) > (S.settings.t || 0)) {
+          S.settings = normSettings(data.settings); renderGoals(); renderPresets(); renderWeek();
+        }
+        trimOld(); staleSnap(); saveLocal(); renderAll(); renderBackup();
+        note.textContent = n + (n === 1 ? ' day' : ' days') + ' restored. Newer entries already on this device were kept.'
+          + (bad ? ' ' + bad + (bad === 1 ? ' entry in the file was unreadable and was skipped.' : ' entries in the file were unreadable and were skipped.') : '');
       };
       rd.readAsText(f);
-      this.value = '';
     };
-    // a tab left open overnight should not keep logging to yesterday
-    document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState !== 'visible') return;
-      var t = today();
-      if (wire.lastSeen && wire.lastSeen !== t && S.date === wire.lastSeen) { S.date = t; }
-      wire.lastSeen = t; renderAll();
+
+    // the longer view: what it shows and how far back, then tap, drag or arrow keys to pick a day
+    HIST_KEYS.forEach(function (k) { var o = el('option', '', HIST_NAMES[k]); o.value = k; $('hist-key').appendChild(o); });
+    $('hist-key').onchange = function () { S.hist.key = HIST_NAMES[this.value] ? this.value : 'mood'; renderHistory(); };
+    $('hist-weeks').onchange = function () { S.hist.weeks = +this.value === 26 || +this.value === 53 ? +this.value : 13; renderHistory(); };
+    var cal = $('cal'), calDown = false;
+    function calPick(e) {
+      var c = document.elementFromPoint(e.clientX, e.clientY);
+      c = c && c.closest ? c.closest('#cal .cell[data-date]') : null;
+      if (!c || c.dataset.date === S.hist.sel) return;
+      S.hist.sel = c.dataset.date; renderHistSel();
+    }
+    cal.addEventListener('pointerdown', function (e) { calDown = true; calPick(e); });
+    cal.addEventListener('pointermove', function (e) { if (calDown || e.pointerType === 'mouse') calPick(e); });
+    window.addEventListener('pointerup', function () { calDown = false; });
+    window.addEventListener('pointercancel', function () { calDown = false; });
+    cal.addEventListener('keydown', function (e) {
+      var step = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      var to = addDays(S.hist.sel, step);
+      if (to < histStart() || to > today()) return;
+      S.hist.sel = to; renderHistSel();
     });
+    $('hist-open').onclick = function () { S.date = S.hist.sel; setTab('log'); };
+
+    // The day changes while the app is open: in a tab left in the background overnight, and in
+    // one still on screen at midnight. Either way the log should not go on filling yesterday
+    // under the heading "Today". It moves to the new day unless something is half typed in the
+    // food box or the note, which is then left on its day, now correctly headed "Yesterday".
+    function newDay() {
+      var t = today();
+      if (wire.lastSeen === t) return false;
+      var typing = !!editing || !!$('food-text').value.trim() || document.activeElement === $('day-note');
+      if (S.date === wire.lastSeen && !typing) S.date = t;
+      wire.lastSeen = t;
+      return true;
+    }
     wire.lastSeen = today();
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState !== 'visible') { saveNote(); return; }
+      newDay(); renderAll();
+    });
+    window.addEventListener('pagehide', saveNote);
+    setInterval(function () { if (newDay()) renderAll(); }, 30000);
   }
 
   loadLocal();
+  loadBackupMeta();
+  setSync();
   buildRatings();
   wire();
   buildGoals();
