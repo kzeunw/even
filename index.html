@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#f2f4f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e1217" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="description" content="A small daily journal for diet, sleep, energy, mood, exercise and piano practice, with a food log and pattern detection.">
+<meta name="description" content="A small daily journal for diet, sleep, energy, mood and daily activities, with a food log and pattern detection.">
 <title>Even</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -95,11 +95,9 @@ h2 small{font:400 12px/1.2 var(--font-body);letter-spacing:0;text-transform:none
 .scale button[data-v="3"][aria-checked="true"]{background:var(--r3);color:var(--r3t)}
 .scale button[data-v="4"][aria-checked="true"]{background:var(--r4);color:var(--r4t)}
 .anchors{grid-column:2;display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:3px}
-.piano{height:44px;width:100%;border-radius:9px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;color:var(--muted)}
-.piano[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:transparent}
-.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.seg button{height:44px;min-width:0;border-radius:9px;background:var(--bg);border:1px solid var(--line);font-weight:600;font-size:13px;color:var(--muted)}
-.seg button[aria-checked="true"]{background:var(--ink);color:var(--bg);border-color:transparent}
+.acts{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.acts button{height:44px;min-width:0;border-radius:9px;background:var(--bg);border:1px solid var(--line);font-weight:600;font-size:13px;color:var(--muted)}
+.acts button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:transparent}
 
 /* food */
 .food-form{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:stretch}
@@ -289,7 +287,7 @@ details > .nuts{margin-top:10px}
       <section class="panel" aria-labelledby="stats-h">
         <h2 id="stats-h">Highlights</h2>
         <dl class="stats" id="stats"></dl>
-        <p class="hint">Best day: the average of the four ratings, plus 1 for piano and 1 for any exercise.</p>
+        <p class="hint">A day's score is the average of its four ratings, plus half a point for each activity done. This week means the last 7 days.</p>
       </section>
 
       <section class="panel" aria-labelledby="strip-h">
@@ -389,19 +387,6 @@ details > .nuts{margin-top:10px}
         <p class="hint">Saved meals show as buttons under the food box on the Log tab, and one tap adds the meal to the day. A saved meal is estimated the first time you add it. After that it is added instantly with the same numbers.</p>
       </section>
 
-      <section class="panel" id="week" aria-labelledby="week-h">
-        <h2 id="week-h">Weekly targets</h2>
-        <div class="prefs">
-          <label for="week-exercise">Exercise days a week
-            <select id="week-exercise" data-week="exercise"></select>
-          </label>
-          <label for="week-piano">Piano days a week
-            <select id="week-piano" data-week="piano"></select>
-          </label>
-          <p class="hint">Highlights on the Patterns tab count the last 7 days against these.</p>
-        </div>
-      </section>
-
       <section class="panel" id="goals" aria-labelledby="goals-h">
         <h2 id="goals-h">Daily goals <small id="goals-summary"></small></h2>
         <div class="prefs">
@@ -449,19 +434,21 @@ details > .nuts{margin-top:10px}
     { k: 'energy', name: 'Energy', lo: 'drained', hi: 'energetic' },
     { k: 'mood', name: 'Mood', lo: 'low', hi: 'great' }
   ];
-  var EXERCISE = [
-    { k: 'home', short: 'Home', name: 'Home workout', text: 'Home workout' },
-    { k: 'cardio', short: 'Cardio', name: 'Cardio', text: 'Cardio' },
-    { k: 'both', short: 'Both', name: 'Home workout and cardio', text: 'Both' }
+  // Things done that day. Any number of them can be picked; a day keeps the keys of the ones
+  // done in "acts". hi and lo are how each reads in a sentence about what moves together.
+  var ACTS = [
+    { k: 'workout', name: 'Home workout', short: 'Workout', hi: 'a home workout', lo: 'no home workout' },
+    { k: 'cardio', name: 'Cardio', short: 'Cardio', hi: 'cardio', lo: 'no cardio' },
+    { k: 'piano', name: 'Piano', short: 'Piano', hi: 'piano playing', lo: 'no piano' },
+    { k: 'reading', name: 'Reading', short: 'Reading', hi: 'reading', lo: 'no reading' }
   ];
-  // No choice means no exercise that day. A 'none' saved by an earlier version reads the same way.
-  var EX_TEXT = {};
-  EXERCISE.forEach(function (x) { EX_TEXT[x.k] = x.text; });
-  // Rows of the patterns view. kna = potassium to sodium ratio from the food log;
-  // workout and cardio are the two halves of the exercise choice.
-  var KEYS = ['diet', 'sleep', 'energy', 'mood', 'kna', 'workout', 'cardio', 'piano'];
-  var NAMES = { diet: 'Diet', sleep: 'Sleep', energy: 'Energy', mood: 'Mood', kna: 'K : Na', workout: 'Workout', cardio: 'Cardio', piano: 'Piano' };
-  var BINARY = { workout: 1, cardio: 1, piano: 1 };
+  var ACT_POINTS = 0.5; // what each activity done adds to the day's score
+  // Rows of the patterns view: the four ratings, kna (potassium to sodium ratio from the food
+  // log), then one row per activity.
+  var KEYS = ['diet', 'sleep', 'energy', 'mood', 'kna'];
+  var NAMES = { diet: 'Diet', sleep: 'Sleep', energy: 'Energy', mood: 'Mood', kna: 'K : Na' };
+  var BINARY = {};
+  ACTS.forEach(function (a) { KEYS.push(a.k); NAMES[a.k] = a.short; BINARY[a.k] = 1; });
   var KNA_TARGET = 2.5;
   var TOP = 4; // every rating runs 1 to TOP; a 5 saved by an earlier version counts as TOP
 
@@ -519,7 +506,6 @@ details > .nuts{margin-top:10px}
   var DAYS_SHOWN = 14, CELL_GAP = 3; // columns in the patterns grid and the space between them, in px
   var MAX_PRESETS = 30;
   var NOTE_MAX = 200; // characters in a day's note
-  var WEEK_GOAL = 4; // exercise and piano days aimed for in a week, until the person picks their own
   // Patterns, nutrients: a day is short on a nutrient under SHORT_AT of its goal, and a nutrient is
   // listed when that happens on at least half of the counted days. Fewer than GAP_MIN_DAYS says nothing.
   var SHORT_AT = 0.75, GAP_MIN_DAYS = 3;
@@ -567,7 +553,7 @@ details > .nuts{margin-top:10px}
   }
   function logged(d) {
     if (!d) return false;
-    return d.diet != null || d.sleep != null || d.energy != null || d.fatigue != null || d.mood != null || d.exercise != null || !!d.piano || !!d.note || !!(d.meals && d.meals.length);
+    return d.diet != null || d.sleep != null || d.energy != null || d.fatigue != null || d.mood != null || !!(d.acts && d.acts.length) || !!d.note || !!(d.meals && d.meals.length);
   }
   // Energy replaced an earlier Fatigue rating that ran the other way (1 = none, TOP = heavy).
   // A day saved back then still holds "fatigue" and is read as its mirror image.
@@ -577,7 +563,7 @@ details > .nuts{margin-top:10px}
     if (typeof v !== 'number' && k === 'energy' && typeof d.fatigue === 'number') v = TOP + 1 - Math.max(1, Math.min(TOP, d.fatigue));
     return typeof v === 'number' ? Math.max(1, Math.min(TOP, v)) : null;
   }
-  function exercised(d) { return !!d && (d.exercise === 'home' || d.exercise === 'cardio' || d.exercise === 'both'); }
+  function did(d, k) { return !!d && Array.isArray(d.acts) && d.acts.indexOf(k) >= 0; } // whether activity k was done that day
   function fmtRatio(r) { return r >= 10 ? String(Math.round(r)) : r.toFixed(1); }
   function hasParts(m) { return (m.items || []).some(function (i) { return i.n; }); } // per-food figures present
   function inEdit(m) { return !!editing && editing.id === m.id; }
@@ -617,9 +603,7 @@ details > .nuts{margin-top:10px}
       if (p.n && typeof p.n === 'object' && Array.isArray(p.items)) { q.items = p.items; q.n = p.n; }
       presets.push(q);
     });
-    var wk = r && r.week || {};
-    function perWeek(v) { v = Math.round(+v); return v >= 1 && v <= 7 ? v : WEEK_GOAL; }
-    return { goals: goals, ref: r && REF[r.ref] ? r.ref : 'dv', presets: presets, week: { exercise: perWeek(wk.exercise), piano: perWeek(wk.piano) }, t: r && r.t || 0 };
+    return { goals: goals, ref: r && REF[r.ref] ? r.ref : 'dv', presets: presets, t: r && r.t || 0 };
   }
   // A write can fail: storage full, or blocked by the browser. The header then stops claiming
   // the journal is saved, and the first failure also says what to do about it.
@@ -687,8 +671,8 @@ details > .nuts{margin-top:10px}
     $('restore-banner').hidden = n > 0; // an empty journal: new here, or a journal waiting to be brought back from a file
   }
   function downloadBackup() {
-    // Everything needed to rebuild the journal elsewhere: the days, the settings (goals, weekly
-    // targets, saved meals) and the two model names. The API key is deliberately left out.
+    // Everything needed to rebuild the journal elsewhere: the days, the settings (goals and
+    // saved meals) and the two model names. The API key is deliberately left out.
     var json = JSON.stringify({ app: 'even', days: S.days, settings: S.settings, gemini: { model: G.model, backup: G.backup } }, null, 1);
     var a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
@@ -705,8 +689,10 @@ details > .nuts{margin-top:10px}
     ['diet', 'sleep', 'energy', 'mood', 'fatigue'].forEach(function (k) {
       if (typeof r[k] === 'number' && isFinite(r[k])) d[k] = Math.max(1, Math.min(5, Math.round(r[k]))); // 5: the top of an earlier version's scale
     });
-    if (r.exercise === 'home' || r.exercise === 'cardio' || r.exercise === 'both') d.exercise = r.exercise;
-    if (r.piano === true || r.piano === 1) d.piano = true;
+    if (Array.isArray(r.acts)) {
+      var acts = ACTS.map(function (a) { return a.k; }).filter(function (k) { return r.acts.indexOf(k) >= 0; }); // known ones, once each, in the usual order
+      if (acts.length) d.acts = acts;
+    }
     if (typeof r.note === 'string' && r.note.trim()) d.note = r.note.trim().slice(0, NOTE_MAX);
     if (Array.isArray(r.meals)) r.meals.slice(0, 100).forEach(function (m) {
       if (!m || typeof m !== 'object' || typeof m.text !== 'string' || !m.text.trim()) return;
@@ -819,25 +805,18 @@ details > .nuts{margin-top:10px}
       row.appendChild(name); row.appendChild(scale); row.appendChild(anchors);
       root.appendChild(row);
     });
-    var xrow = el('div', 'row');
-    var xname = el('span', 'row-name', 'Exercise'); xname.id = 'lbl-exercise';
-    var seg = el('div', 'seg');
-    seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-labelledby', xname.id);
-    EXERCISE.forEach(function (x) {
-      var b = el('button', '', x.short);
-      b.type = 'button'; b.id = 'ex-' + x.k; b.dataset.ex = x.k;
-      b.setAttribute('role', 'radio'); b.setAttribute('aria-label', x.name);
-      seg.appendChild(b);
+    // activities: one on/off button each, any number of them on
+    var arow = el('div', 'row');
+    var aname = el('span', 'row-name', 'Activity'); aname.id = 'lbl-acts';
+    var agroup = el('div', 'acts');
+    agroup.setAttribute('role', 'group'); agroup.setAttribute('aria-labelledby', aname.id);
+    ACTS.forEach(function (a) {
+      var b = el('button', '', a.name);
+      b.type = 'button'; b.id = 'act-' + a.k; b.dataset.act = a.k;
+      agroup.appendChild(b);
     });
-    xrow.appendChild(xname); xrow.appendChild(seg);
-    root.appendChild(xrow);
-
-    var prow = el('div', 'row');
-    prow.appendChild(el('span', 'row-name', 'Piano'));
-    var pb = el('button', 'piano'); pb.type = 'button'; pb.id = 'piano';
-    pb.innerHTML = '<svg viewBox="0 0 24 16" width="24" height="16" aria-hidden="true"><rect x="1" y="1" width="22" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8.3 1v14M15.7 1v14" stroke="currentColor" stroke-width="1.2" fill="none"/><rect x="6" y="1" width="4.6" height="8.5" fill="currentColor"/><rect x="13.4" y="1" width="4.6" height="8.5" fill="currentColor"/></svg><span id="piano-text"></span>';
-    prow.appendChild(pb);
-    root.appendChild(prow);
+    arow.appendChild(aname); arow.appendChild(agroup);
+    root.appendChild(arow);
 
     var nrow = el('div', 'row');
     var nname = el('label', 'row-name', 'Note'); nname.htmlFor = 'day-note';
@@ -852,9 +831,10 @@ details > .nuts{margin-top:10px}
     root.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
       var d = day(S.date, true);
-      if (b.id === 'piano') { d.piano = !d.piano; }
-      else if (b.dataset.ex) {
-        if (d.exercise === b.dataset.ex) delete d.exercise; else d.exercise = b.dataset.ex;
+      if (b.dataset.act) {
+        // kept in the order of ACTS whatever order they were tapped in; no list at all when none is done
+        var on = ACTS.map(function (a) { return a.k; }).filter(function (k) { return did(d, k) !== (k === b.dataset.act); });
+        if (on.length) d.acts = on; else delete d.acts;
       } else if (b.dataset.k) {
         var v = +b.dataset.v, k = b.dataset.k, same = rating(d, k) === v;
         if (k === 'energy') delete d.fatigue; // the old reversed rating, replaced by this one
@@ -881,9 +861,7 @@ details > .nuts{margin-top:10px}
     RATINGS.forEach(function (r) {
       for (var v = 1; v <= TOP; v++) $('rate-' + r.k + '-' + v).setAttribute('aria-checked', rating(d, r.k) === v ? 'true' : 'false');
     });
-    EXERCISE.forEach(function (x) { $('ex-' + x.k).setAttribute('aria-checked', d.exercise === x.k ? 'true' : 'false'); });
-    $('piano').setAttribute('aria-pressed', d.piano ? 'true' : 'false');
-    $('piano-text').textContent = d.piano ? 'Practised' : 'Not practised';
+    ACTS.forEach(function (a) { $('act-' + a.k).setAttribute('aria-pressed', did(d, a.k) ? 'true' : 'false'); });
   }
   // The note box remembers which day its text belongs to, so text typed just before the day
   // changes (by the arrows, or at midnight) is still saved to the day it was written for.
@@ -1133,19 +1111,7 @@ details > .nuts{margin-top:10px}
   }
   function saveSettings() {
     S.settings.t = Date.now();
-    saveLocal(); queueWrite('settings'); renderGoals(); renderPresets(); renderWeek(); renderNutrients();
-  }
-  // Weekly targets: how many exercise and piano days to aim for, 1 to 7
-  function buildWeek() {
-    ['exercise', 'piano'].forEach(function (k) {
-      var box = $('week-' + k);
-      for (var v = 1; v <= 7; v++) { var o = el('option', '', String(v)); o.value = v; box.appendChild(o); }
-      box.onchange = function () { S.settings.week[k] = +box.value; saveSettings(); };
-    });
-  }
-  function renderWeek() {
-    $('week-exercise').value = S.settings.week.exercise;
-    $('week-piano').value = S.settings.week.piano;
+    saveLocal(); queueWrite('settings'); renderGoals(); renderPresets(); renderNutrients();
   }
   // Saved meals: a button each under the food box, and the list in Settings
   function presetById(id) {
@@ -1460,24 +1426,25 @@ details > .nuts{margin-top:10px}
     }
     for (var i = 41; i >= 0; i--) {
       if (rnd() < 0.08 && i > 0) continue;
-      var sleep = clamp(1.5 + rnd() * 2.9), piano = rnd() < 0.62, diet = clamp(1.5 + rnd() * 2.8);
-      var x = rnd(), exercise = x < 0.4 ? null : x < 0.62 ? 'home' : x < 0.86 ? 'cardio' : 'both';
+      var sleep = clamp(1.5 + rnd() * 2.9), diet = clamp(1.5 + rnd() * 2.8);
+      var odds = { workout: 0.4, cardio: 0.3, piano: 0.6, reading: 0.5 };
+      var acts = ACTS.map(function (a) { return a.k; }).filter(function (k) { return rnd() < odds[k]; });
+      var rec0 = { acts: acts }, moved = did(rec0, 'workout') || did(rec0, 'cardio');
       var ratio = Math.max(0.3, 0.2 + diet * 0.55 + (rnd() - 0.5) * 2);
       var rec = out[addDays(t, -i)] = {
-        sleep: sleep, diet: diet, piano: piano,
+        sleep: sleep, diet: diet,
         energy: clamp(sleep + (rnd() - 0.5) * 1.6 + (diet - 2.5) * 0.3),
-        mood: clamp(0.8 + sleep * 0.5 + (piano ? 0.6 : 0) + (exercise ? 0.5 : 0) + (rnd() - 0.5) * 1.4),
+        mood: clamp(0.8 + sleep * 0.5 + (did(rec0, 'piano') ? 0.6 : 0) + (moved ? 0.5 : 0) + (rnd() - 0.5) * 1.4),
         meals: [{ id: 'x' + i, at: 0, text: '', items: [], n: food(i, ratio) }]
       };
-      if (exercise) rec.exercise = exercise;
+      if (acts.length) rec.acts = acts;
     }
     return out;
   }
   function source() { return S.example ? (exampleDays || (exampleDays = makeExample())) : S.days; }
   function val(days, key, date) {
     var d = days[date]; if (!logged(d)) return null;
-    if (key === 'piano') return d.piano ? 1 : 0;
-    if (key === 'workout' || key === 'cardio') return d.exercise === 'both' || d.exercise === (key === 'workout' ? 'home' : 'cardio') ? 1 : 0;
+    if (BINARY[key]) return did(d, key) ? 1 : 0;
     // capped so one near-zero-sodium day cannot dominate a correlation
     if (key === 'kna') { var r = kna(d); return r == null ? null : Math.min(r, KNA_TARGET * 2); }
     return rating(d, key);
@@ -1492,10 +1459,11 @@ details > .nuts{margin-top:10px}
   function countOn(days, k, dates) {
     return dates.filter(function (d) { return val(days, k, d) === 1; }).length;
   }
-  function streak(days, test) {
-    var t = today(), n = 0, cur = test(days[t]) ? t : addDays(t, -1);
-    while (test(days[cur])) { n++; cur = addDays(cur, -1); }
-    return n;
+  // the average day score over the given dates, from the days that have one
+  function scoreMean(days, dates) {
+    var s = 0, n = 0;
+    dates.forEach(function (d) { var v = dayScore(days[d]); if (v != null) { s += v; n++; } });
+    return n ? s / n : null;
   }
   function pearson(xs, ys) {
     var n = xs.length, mx = 0, my = 0, i;
@@ -1505,7 +1473,7 @@ details > .nuts{margin-top:10px}
     for (i = 0; i < n; i++) { var a = xs[i] - mx, b = ys[i] - my; sxy += a * b; sxx += a * a; syy += b * b; }
     return sxx && syy ? sxy / Math.sqrt(sxx * syy) : null;
   }
-  // How strong a correlation over n pairs has to be before it is listed. Around 80 pairs of
+  // How strong a correlation over n pairs has to be before it is listed. Around 100 pairs of
   // numbers are compared, so a bar of 0.3 alone lets chance through: with 7 days, pure noise
   // clears it about half the time. A link is listed only when noise would produce one that
   // strong less than 1 time in 100 (two-sided t-test), and never under 0.3 however many days
@@ -1532,7 +1500,6 @@ details > .nuts{margin-top:10px}
     }
     KEYS.forEach(function (a, i) {
       KEYS.forEach(function (b, j) {
-        if (BINARY[a] && BINARY[b] && a !== 'piano' && b !== 'piano') return; // workout and cardio are one choice
         if (i < j) test(a, b, 0);
         if (i !== j) test(a, b, 1);
       });
@@ -1540,8 +1507,9 @@ details > .nuts{margin-top:10px}
     function strongest(list) { return list.sort(function (p, q) { return Math.abs(q.r) - Math.abs(p.r); }).slice(0, 5); }
     return { same: strongest(same), next: strongest(next), count: dates.length };
   }
-  var HI = { diet: 'cleaner eating', sleep: 'better sleep', energy: 'more energy', mood: 'a better mood', kna: 'a higher potassium-to-sodium ratio', workout: 'a home workout', cardio: 'cardio', piano: 'piano practice' };
-  var LO = { diet: 'less clean eating', sleep: 'worse sleep', energy: 'less energy', mood: 'a lower mood', kna: 'a lower potassium-to-sodium ratio', workout: 'no home workout', cardio: 'no cardio', piano: 'skipping piano' };
+  var HI = { diet: 'cleaner eating', sleep: 'better sleep', energy: 'more energy', mood: 'a better mood', kna: 'a higher potassium-to-sodium ratio' };
+  var LO = { diet: 'less clean eating', sleep: 'worse sleep', energy: 'less energy', mood: 'a lower mood', kna: 'a lower potassium-to-sodium ratio' };
+  ACTS.forEach(function (a) { HI[a.k] = a.hi; LO[a.k] = a.lo; });
   function sentence(l) {
     var first = HI[l.a].charAt(0).toUpperCase() + HI[l.a].slice(1), second = l.r > 0 ? HI[l.b] : LO[l.b];
     if (!l.lag) return first + ' goes with ' + second;
@@ -1558,8 +1526,8 @@ details > .nuts{margin-top:10px}
     if (d.getFullYear() !== new Date().getFullYear()) o.year = 'numeric';
     return d.toLocaleDateString(undefined, o);
   }
-  // A day's score: the mean of the four ratings, plus one point for piano and one for any exercise. Only days with all four ratings count.
-  var SCORE_MAX = TOP + 2;
+  // A day's score: the mean of the four ratings, plus half a point for each activity done. Only days with all four ratings count.
+  var SCORE_MAX = TOP + ACTS.length * ACT_POINTS;
   function dayScore(d) {
     if (!d) return null;
     var sum = 0;
@@ -1568,7 +1536,7 @@ details > .nuts{margin-top:10px}
       if (v == null) return null;
       sum += v;
     }
-    return sum / RATINGS.length + (d.piano ? 1 : 0) + (exercised(d) ? 1 : 0);
+    return sum / RATINGS.length + ACT_POINTS * ACTS.filter(function (a) { return did(d, a.k); }).length;
   }
   // the highest-scoring day on record; the latest one wins a tie
   function bestDay(days) {
@@ -1622,7 +1590,7 @@ details > .nuts{margin-top:10px}
   // entries added later to past days. Changing a goal, restoring a backup or receiving days from
   // another device works them out again straight away.
   var SNAP_KEY = 'even.patterns', snap = null;
-  var SNAP_V = 2; // goes up when the rules change, so a result kept from the old rules is not shown
+  var SNAP_V = 3; // goes up when the rules change, so a result kept from the old rules is not shown
   var AT_MIDNIGHT = ' Updates once a day at midnight, so today is not counted yet.';
   function buildSnap(days, t) {
     var past = {};
@@ -1669,11 +1637,15 @@ details > .nuts{margin-top:10px}
 
     // highlights
     var st = $('stats'); st.textContent = '';
+    // Two figures: the average day score over the last 7 days, with an arrow when it differs
+    // from the 7 days before, and the best single day anywhere in the journal.
     var week = dates.slice(-7), best = bestDay(days);
-    [[streak(days, logged), '', 'days logged in a row'],
-     [best ? fmtScore(best.score) : '–', best ? '/' + SCORE_MAX : '', best ? 'best day · ' + dayLabel(best.date) : 'best day · needs all four ratings'],
-     [countOn(days, 'piano', week), '/' + S.settings.week.piano, 'piano days this week'],
-     [week.filter(function (d) { return exercised(days[d]); }).length, '/' + S.settings.week.exercise, 'exercise days this week']].forEach(function (s) {
+    var cur = scoreMean(days, week), prev = scoreMean(days, dates.slice(-14, -7));
+    var moved = cur != null && prev != null && fmtScore(cur) !== fmtScore(prev);
+    [[cur == null ? '–' : fmtScore(cur), cur == null ? '' : '/' + SCORE_MAX + (moved ? (cur > prev ? ' ↑' : ' ↓') : ''),
+      'average day this week' + (cur == null ? ' · needs all four ratings' : prev == null ? '' : ' · ' + fmtScore(prev) + ' the week before')],
+     [best ? fmtScore(best.score) : '–', best ? '/' + SCORE_MAX : '', best ? 'best day on record · ' + dayLabel(best.date) : 'best day on record · needs all four ratings']
+    ].forEach(function (s) {
       var box = el('div'), dt = el('dt', '', String(s[0]));
       if (s[1]) dt.appendChild(el('span', '', s[1]));
       box.appendChild(dt); box.appendChild(el('dd', '', s[2]));
@@ -1756,8 +1728,7 @@ details > .nuts{margin-top:10px}
     RATINGS.map(function (r) { return [r.name, has && rating(rec, r.k) != null ? String(rating(rec, r.k)) : '–']; })
       .concat([
         ['K : Na', ratio != null ? fmtRatio(ratio) + ' : 1' : '–'],
-        ['Exercise', has ? EX_TEXT[rec.exercise] || 'None' : '–'],
-        ['Piano', has ? (rec.piano ? 'Yes' : 'No') : '–'],
+        ['Activity', has ? ACTS.filter(function (a) { return did(rec, a.k); }).map(function (a) { return a.name; }).join(', ') || 'None' : '–'],
         ['Note', has && rec.note ? rec.note : '–']
       ]).forEach(function (p) {
         out.appendChild(el('dt', '', p[0])); out.appendChild(el('dd', '', p[1]));
@@ -2034,11 +2005,11 @@ details > .nuts{margin-top:10px}
           var l = S.days[k];
           if (!l || got[k].t > (l.t || 0)) { S.days[k] = got[k]; n++; if (got[k].meals.length) meals = true; }
         });
-        // Goals, weekly targets and saved meals come along when the backup's are the newer ones,
+        // Goals and saved meals come along when the backup's are the newer ones,
         // and always when none have been set on this device, whatever the dates say.
         if (data.settings && typeof data.settings === 'object' && !Array.isArray(data.settings)
             && (!S.settings.t || (+data.settings.t || 0) > S.settings.t)) {
-          S.settings = normSettings(data.settings); renderGoals(); renderPresets(); renderWeek();
+          S.settings = normSettings(data.settings); renderGoals(); renderPresets();
         }
         // the model names too, unless other ones have already been chosen here
         var gm = data.gemini;
@@ -2112,8 +2083,6 @@ details > .nuts{margin-top:10px}
   buildGoals();
   renderGoals();
   renderPresets();
-  buildWeek();
-  renderWeek();
   renderLog();
   loadGemini();
   renderGemini();
