@@ -1,6 +1,6 @@
 {
-  "name": "Even Keel",
-  "short_name": "Even Keel",
+  "name": "Even",
+  "short_name": "Even",
   "description": "A small daily journal for diet, sleep, energy, mood, exercise and piano practice, with a food log and pattern detection.",
   "start_url": ".",
   "scope": ".",

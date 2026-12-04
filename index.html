@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0e1217" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="description" content="A small daily journal for diet, sleep, energy, mood, exercise and piano practice, with a food log and pattern detection.">
-<title>Even Keel</title>
+<title>Even</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -231,7 +231,7 @@ details > .nuts{margin-top:10px}
 
 <div class="app">
   <header class="top">
-    <h1>Even Keel</h1>
+    <h1>Even</h1>
     <span class="sync" id="sync">Saved on this device</span>
   </header>
 
@@ -249,6 +249,10 @@ details > .nuts{margin-top:10px}
           <button type="button" class="btn-quiet" id="backup-now">Back up</button>
           <button type="button" class="btn-quiet" id="backup-later">Later</button>
         </span>
+      </div>
+      <div class="banner" id="restore-banner" hidden>
+        <span>Have a backup file?</span>
+        <button type="button" class="btn-quiet" id="restore-here">Restore from backup</button>
       </div>
 
       <div class="datenav">
@@ -508,7 +512,10 @@ details > .nuts{margin-top:10px}
     f: 'Recommended daily intakes for women aged 19 to 50 (US National Academies).'
   };
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-  var STORE_KEY = 'dailyfive.v1'; // the app's first name; kept so journals saved before the rename still load
+  // Where the journal is kept in this browser. Versions before the app was named Even kept it
+  // under other names, which this one does not read: a journal from then comes across as a
+  // backup file, downloaded there and restored here.
+  var STORE_KEY = 'even.v1';
   var DAYS_SHOWN = 14, CELL_GAP = 3; // columns in the patterns grid and the space between them, in px
   var MAX_PRESETS = 30;
   var NOTE_MAX = 200; // characters in a day's note
@@ -649,7 +656,7 @@ details > .nuts{margin-top:10px}
   }
   // When the last backup was downloaded, and until when a reminder was put off. Kept apart from
   // the journal so that restoring a backup does not count as making one.
-  var BACKUP_KEY = 'dailyfive.backup';
+  var BACKUP_KEY = 'even.backup';
   var BACKUP_EVERY = 14, BACKUP_MIN_DAYS = 7, BACKUP_LATER = 3; // days between reminders, logged days before the first, days a "Later" lasts
   var B = { at: 0, later: 0 };
   function loadBackupMeta() {
@@ -677,12 +684,15 @@ details > .nuts{margin-top:10px}
     var due = n >= BACKUP_MIN_DAYS && changed && now - B.at > BACKUP_EVERY * 864e5 && now > B.later;
     $('backup-banner').hidden = !due;
     if (due) $('backup-banner-text').textContent = B.at ? 'Last backup was ' + agoText(B.at) + '.' : n + ' days logged and no backup yet.';
+    $('restore-banner').hidden = n > 0; // an empty journal: new here, or a journal waiting to be brought back from a file
   }
   function downloadBackup() {
-    var json = JSON.stringify({ app: 'even-keel', days: S.days, settings: S.settings }, null, 1);
+    // Everything needed to rebuild the journal elsewhere: the days, the settings (goals, weekly
+    // targets, saved meals) and the two model names. The API key is deliberately left out.
+    var json = JSON.stringify({ app: 'even', days: S.days, settings: S.settings, gemini: { model: G.model, backup: G.backup } }, null, 1);
     var a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-    a.download = 'even-keel-' + today() + '.json';
+    a.download = 'even-' + today() + '.json';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
     B.at = Date.now(); B.later = 0; saveBackupMeta(); renderBackup();
@@ -726,13 +736,14 @@ details > .nuts{margin-top:10px}
   function touch(date) {
     S.days[date].t = Date.now();
     saveLocal();
+    renderBackup();
     askPersist();
     queueWrite(date);
   }
   function queueWrite() { /* this version keeps everything on the device */ }
 
   /* ---------- Gemini settings, kept apart from the journal so a backup never carries the key ---------- */
-  var GEM_KEY = 'dailyfive.gemini'; // the app's first name; kept so a key saved before the rename still loads
+  var GEM_KEY = 'even.gemini';
   var DEFAULT_MODEL = 'gemini-3.5-flash-lite';
   var DEFAULT_BACKUP = 'gemini-3.1-flash-lite'; // asked when the first model is overloaded; '' means no backup
   var G = { key: '', model: DEFAULT_MODEL, backup: DEFAULT_BACKUP };
@@ -1610,7 +1621,7 @@ details > .nuts{margin-top:10px}
   // and kept until the date changes. So they move at midnight and not with every entry, including
   // entries added later to past days. Changing a goal, restoring a backup or receiving days from
   // another device works them out again straight away.
-  var SNAP_KEY = 'dailyfive.patterns', snap = null;
+  var SNAP_KEY = 'even.patterns', snap = null;
   var SNAP_V = 2; // goes up when the rules change, so a result kept from the old rules is not shown
   var AT_MIDNIGHT = ' Updates once a day at midnight, so today is not counted yet.';
   function buildSnap(days, t) {
@@ -1996,36 +2007,53 @@ details > .nuts{margin-top:10px}
     $('backup-now').onclick = downloadBackup;
     $('backup-later').onclick = function () { B.later = Date.now() + BACKUP_LATER * 864e5; saveBackupMeta(); renderBackup(); };
     $('restore').onclick = function () { $('restore-file').click(); };
+    $('restore-here').onclick = function () { $('restore-file').click(); };
     $('restore-file').onchange = function () {
-      var f = this.files && this.files[0], note = $('restore-note');
+      var f = this.files && this.files[0];
       if (!f) return;
       this.value = '';
-      if (f.size > 50e6) { note.textContent = 'That file is too large to be an Even Keel backup.'; return; }
+      // the outcome is written in Settings, and also shown where the person is when that is another tab
+      function say(text) { $('restore-note').textContent = text; if (S.tab !== 'settings') toast(text); }
+      if (f.size > 50e6) { say('That file is too large to be an Even backup.'); return; }
       var rd = new FileReader();
-      rd.onerror = function () { note.textContent = 'That file could not be read.'; };
+      rd.onerror = function () { say('That file could not be read.'); };
       rd.onload = function () {
         // The whole file is checked before anything is taken from it: every day is rebuilt from
         // the fields the app knows (cleanDay), and days it cannot make sense of are left out.
-        var data = null, got = {}, n = 0, bad = 0;
+        var data = null, got = {}, n = 0, bad = 0, meals = false;
         try { data = JSON.parse(rd.result); } catch (e) { /* not JSON */ }
         if (!data || typeof data !== 'object' || !data.days || typeof data.days !== 'object' || Array.isArray(data.days)) {
-          note.textContent = 'That file is not an Even Keel backup.'; return;
+          say('That file is not an Even backup.'); return;
         }
+        var wasEmpty = !Object.keys(S.days).some(function (k) { return logged(S.days[k]); });
         Object.keys(data.days).forEach(function (k) {
           var r = DATE_RE.test(k) && fmtDate(parse(k)) === k ? cleanDay(data.days[k]) : null;
           if (r) got[k] = r; else bad++;
         });
         Object.keys(got).forEach(function (k) {
           var l = S.days[k];
-          if (!l || got[k].t > (l.t || 0)) { S.days[k] = got[k]; n++; }
+          if (!l || got[k].t > (l.t || 0)) { S.days[k] = got[k]; n++; if (got[k].meals.length) meals = true; }
         });
-        // goals, weekly targets and saved meals come along when the backup's are the newer ones
-        if (data.settings && typeof data.settings === 'object' && !Array.isArray(data.settings) && (+data.settings.t || 0) > (S.settings.t || 0)) {
+        // Goals, weekly targets and saved meals come along when the backup's are the newer ones,
+        // and always when none have been set on this device, whatever the dates say.
+        if (data.settings && typeof data.settings === 'object' && !Array.isArray(data.settings)
+            && (!S.settings.t || (+data.settings.t || 0) > S.settings.t)) {
           S.settings = normSettings(data.settings); renderGoals(); renderPresets(); renderWeek();
         }
+        // the model names too, unless other ones have already been chosen here
+        var gm = data.gemini;
+        if (gm && typeof gm === 'object' && G.model === DEFAULT_MODEL && G.backup === DEFAULT_BACKUP) {
+          if (typeof gm.model === 'string' && gm.model.trim()) G.model = gm.model.trim().slice(0, 80);
+          if (typeof gm.backup === 'string') G.backup = gm.backup.trim().slice(0, 80);
+          saveGemini(); renderGemini();
+        }
+        // Into an empty journal, the file holds everything that is now here, so it stands as the
+        // latest backup and no reminder to make one follows straight after.
+        if (wasEmpty && n) { B.at = Date.now(); B.later = 0; saveBackupMeta(); }
         trimOld(); staleSnap(); saveLocal(); renderAll(); renderBackup();
-        note.textContent = n + (n === 1 ? ' day' : ' days') + ' restored. Newer entries already on this device were kept.'
-          + (bad ? ' ' + bad + (bad === 1 ? ' entry in the file was unreadable and was skipped.' : ' entries in the file were unreadable and were skipped.') : '');
+        say(n + (n === 1 ? ' day' : ' days') + ' restored.' + (wasEmpty ? '' : ' Newer entries already on this device were kept.')
+          + (bad ? ' ' + bad + (bad === 1 ? ' entry in the file was unreadable and was skipped.' : ' entries in the file were unreadable and were skipped.') : '')
+          + (meals && !G.key ? ' The Gemini API key is never part of a backup: add it in Settings to get estimates for new entries.' : ''));
       };
       rd.readAsText(f);
     };
