@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#f2f4f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e1217" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="description" content="A small daily journal for diet, sleep, energy, mood and daily activities, with a food log and pattern detection.">
+<meta name="description" content="A small daily journal for diet, sleep, mood and daily activities, with a food log and pattern detection.">
 <title>Even</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -19,13 +19,14 @@ body{margin:0}
 a{color:var(--accent)}
 #gem .prefs{grid-template-columns:1fr}
 /* Layout: one phone-width column. Ratings panel first (the 10-second daily job),
-   food log under it, patterns on a second tab. Ink-and-ivory neutrals with a
-   single blue ramp that encodes every 1-4 rating the same way on both tabs. */
+   food log under it, patterns on a second tab. Ink-and-ivory neutrals. A rating is
+   bad, normal or good: red, grey or blue on both tabs, with a face on its button.
+   A day's score is drawn in one of five blues, light for 1 up to dark for 5. */
 :root{
   --bg:#f2f4f7; --surface:#ffffff; --ink:#121a26; --muted:#5a6675; --line:#dce2ea;
   --accent:#1c5cab; --on-accent:#ffffff; --over:#c0322f; --cell-empty:#e4e9f0;
-  --r1:#86b6ef; --r2:#3987e5; --r3:#1c5cab; --r4:#0d366b;
-  --r1t:#0b2748; --r2t:#061a33; --r3t:#ffffff; --r4t:#ffffff;
+  --bad:#c9463d; --mid:#9aa6b4; --good:#1c5cab; --bad-t:#ffffff; --mid-t:#121a26; --good-t:#ffffff;
+  --s1:#a9cbf3; --s2:#78abeb; --s3:#3f88e0; --s4:#1c5cab; --s5:#0d366b;
   --font-display:"Bricolage Grotesque","Figtree",system-ui,sans-serif;
   --font-body:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 }
@@ -33,16 +34,16 @@ a{color:var(--accent)}
   :root:not([data-theme="light"]){
     --bg:#0e1217; --surface:#171c24; --ink:#e8ecf2; --muted:#98a3b2; --line:#2a323d;
     --accent:#6da7ec; --on-accent:#06162b; --over:#ef7b78; --cell-empty:#232a34;
-    --r1:#184f95; --r2:#2a78d6; --r3:#6da7ec; --r4:#b7d3f6;
-    --r1t:#ffffff; --r2t:#ffffff; --r3t:#06162b; --r4t:#06162b;
+    --bad:#e0736b; --mid:#566170; --good:#6da7ec; --bad-t:#2b0b08; --mid-t:#ffffff; --good-t:#06162b;
+    --s1:#173f73; --s2:#1f5aa5; --s3:#2a78d6; --s4:#6da7ec; --s5:#b7d3f6;
     color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
   --bg:#0e1217; --surface:#171c24; --ink:#e8ecf2; --muted:#98a3b2; --line:#2a323d;
   --accent:#6da7ec; --on-accent:#06162b; --over:#ef7b78; --cell-empty:#232a34;
-  --r1:#184f95; --r2:#2a78d6; --r3:#6da7ec; --r4:#b7d3f6;
-  --r1t:#ffffff; --r2t:#ffffff; --r3t:#06162b; --r4t:#06162b;
+  --bad:#e0736b; --mid:#566170; --good:#6da7ec; --bad-t:#2b0b08; --mid-t:#ffffff; --good-t:#06162b;
+  --s1:#173f73; --s2:#1f5aa5; --s3:#2a78d6; --s4:#6da7ec; --s5:#b7d3f6;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -87,14 +88,15 @@ h2 small{font:400 12px/1.2 var(--font-body);letter-spacing:0;text-transform:none
 .row{display:grid;grid-template-columns:68px 1fr;column-gap:10px;align-items:start}
 .row + .row{border-top:1px solid var(--line);padding-top:12px}
 .row-name{font-weight:600;line-height:44px}
-.scale{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-.scale button{height:44px;border-radius:9px;background:var(--bg);border:1px solid var(--line);font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.rate .row-name{line-height:60px}
+.scale{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.scale button{height:60px;border-radius:12px;background:var(--bg);border:1px solid var(--line);color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:600;line-height:1;transition:background-color .15s,color .15s}
+.scale button svg{width:27px;height:27px}
 .scale button[aria-checked="true"]{border-color:transparent;font-weight:700}
-.scale button[data-v="1"][aria-checked="true"]{background:var(--r1);color:var(--r1t)}
-.scale button[data-v="2"][aria-checked="true"]{background:var(--r2);color:var(--r2t)}
-.scale button[data-v="3"][aria-checked="true"]{background:var(--r3);color:var(--r3t)}
-.scale button[data-v="4"][aria-checked="true"]{background:var(--r4);color:var(--r4t)}
-.anchors{grid-column:2;display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:3px}
+.scale button[data-v="1"][aria-checked="true"]{background:var(--bad);color:var(--bad-t)}
+.scale button[data-v="2"][aria-checked="true"]{background:var(--mid);color:var(--mid-t)}
+.scale button[data-v="3"][aria-checked="true"]{background:var(--good);color:var(--good-t)}
+@media (prefers-reduced-motion: reduce){.scale button{transition:none}}
 .acts{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
 .acts button{height:44px;min-width:0;border-radius:9px;background:var(--bg);border:1px solid var(--line);font-weight:600;font-size:13px;color:var(--muted)}
 .acts button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:transparent}
@@ -107,6 +109,7 @@ h2 small{font:400 12px/1.2 var(--font-body);letter-spacing:0;text-transform:none
 .btn:disabled{opacity:.5;cursor:default}
 .btn-quiet{padding:0 12px;min-height:36px;border-radius:8px;border:1px solid var(--line);font-weight:600;font-size:13px}
 .meals{display:flex;flex-direction:column}
+.meals:empty,#nutrients:empty{display:none}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chips button{min-height:36px;max-width:100%;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:var(--bg);font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .preset-form{display:flex;flex-direction:column;gap:8px}
@@ -181,8 +184,9 @@ details > .nuts{margin-top:10px}
 .plot{--n:14;--gap:3px;position:relative;display:flex;flex-direction:column;gap:3px;touch-action:pan-y;cursor:pointer;border-radius:4px;min-width:0}
 .cells{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:var(--gap)}
 .cell{height:22px;border-radius:3px;background:var(--cell-empty)}
-.cell[data-v="1"]{background:var(--r1)}.cell[data-v="2"]{background:var(--r2)}.cell[data-v="3"]{background:var(--r3)}
-.cell[data-v="4"]{background:var(--r4)}
+.cell[data-r="1"]{background:var(--bad)}.cell[data-r="2"]{background:var(--mid)}.cell[data-r="3"]{background:var(--good)}
+.cell[data-s="1"]{background:var(--s1)}.cell[data-s="2"]{background:var(--s2)}.cell[data-s="3"]{background:var(--s3)}
+.cell[data-s="4"]{background:var(--s4)}.cell[data-s="5"]{background:var(--s5)}
 .cell[data-v="on"]{background:var(--ink)}
 /* The outline sits 2px outside the picked column on every side. Columns repeat every
    (plot width + gap) / n, not every plot width / n, because the last column has no gap after it. */
@@ -211,18 +215,8 @@ details > .nuts{margin-top:10px}
 
 .sync.is-bad{color:var(--over);font-weight:600}
 .banner-acts{display:flex;gap:6px;flex:none}
-.note{font-size:16px;height:44px;width:100%;min-width:0;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--bg)}
-.note::placeholder{color:var(--muted)}
 .day-rows dd{overflow-wrap:anywhere;min-width:0}
 .prefs .btn-quiet{justify-self:start}
-/* longer view: one column per week with Monday at the top and the newest week on the right */
-.cal,.cal-months{--w:13;display:grid;gap:2px;max-width:calc(var(--w) * 24px)}
-.cal{grid-template-rows:repeat(7,auto);grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);touch-action:pan-y;cursor:pointer;border-radius:4px}
-.cal .cell{height:auto;aspect-ratio:1;border-radius:2px;min-width:0}
-.cal .cell.is-out{visibility:hidden}
-.cal .cell.is-sel{outline:1.5px solid var(--ink);outline-offset:1px}
-.cal-months{grid-template-columns:repeat(var(--w),minmax(0,1fr));font-size:11px;color:var(--muted);height:14px;margin-bottom:-6px}
-.cal-months span{white-space:nowrap;line-height:14px}
 </style>
 </head>
 <body>
@@ -270,9 +264,8 @@ details > .nuts{margin-top:10px}
           <textarea id="food-text" rows="2" aria-label="What you ate" placeholder="2 eggs, toast with butter, coffee with milk"></textarea>
           <button class="btn" type="submit" id="food-add">Add</button>
         </form>
-        <p class="hint" id="edit-note" hidden>Rewriting an entry. It stays out of the totals until you save. <button type="button" id="edit-cancel">Cancel</button></p>
+        <p class="hint" id="edit-note" hidden>Editing an entry. <button type="button" id="edit-cancel">Cancel</button></p>
         <div class="chips" id="preset-chips" role="group" aria-label="Saved meals" hidden></div>
-        <p class="hint" id="food-note"></p>
         <ul class="meals" id="meals"></ul>
         <div id="nutrients"></div>
       </section>
@@ -287,11 +280,10 @@ details > .nuts{margin-top:10px}
       <section class="panel" aria-labelledby="stats-h">
         <h2 id="stats-h">Highlights</h2>
         <dl class="stats" id="stats"></dl>
-        <p class="hint">A day's score is the average of its four ratings, plus half a point for each activity done. This week means the last 7 days.</p>
       </section>
 
       <section class="panel" aria-labelledby="strip-h">
-        <h2 id="strip-h">Last 2 weeks <small>7-day avg</small></h2>
+        <h2 id="strip-h">Last 2 weeks <small>last 7 days</small></h2>
         <div class="strip">
           <div class="strip-labels" id="strip-labels"></div>
           <div class="plot" id="plot" tabindex="0" role="group" aria-label="Daily values for the last 14 days. Use left and right arrow keys to pick a day."></div>
@@ -299,7 +291,10 @@ details > .nuts{margin-top:10px}
           <div class="axis" id="axis"></div>
         </div>
         <div class="legend" aria-hidden="true">
-          <span>1 <i style="background:var(--r1)"></i><i style="background:var(--r2)"></i><i style="background:var(--r3)"></i><i style="background:var(--r4)"></i> 4</span>
+          <span><i style="background:var(--bad)"></i> bad</span>
+          <span><i style="background:var(--mid)"></i> normal</span>
+          <span><i style="background:var(--good)"></i> good</span>
+          <span>score 1 <i style="background:var(--s1)"></i><i style="background:var(--s2)"></i><i style="background:var(--s3)"></i><i style="background:var(--s4)"></i><i style="background:var(--s5)"></i> 5</span>
           <span><i style="background:var(--ink)"></i> done</span>
           <span><i style="background:var(--cell-empty)"></i> no entry</span>
         </div>
@@ -310,33 +305,6 @@ details > .nuts{margin-top:10px}
           </div>
           <dl class="day-rows" id="day-detail"></dl>
         </div>
-      </section>
-
-      <section class="panel" aria-labelledby="hist-h">
-        <h2 id="hist-h">Longer view <small id="hist-range"></small></h2>
-        <div class="prefs">
-          <label for="hist-key">Show
-            <select id="hist-key"></select>
-          </label>
-          <label for="hist-weeks">Over
-            <select id="hist-weeks">
-              <option value="13">3 months</option>
-              <option value="26">6 months</option>
-              <option value="53">1 year</option>
-            </select>
-          </label>
-        </div>
-        <div class="cal-months" id="cal-months" aria-hidden="true"></div>
-        <div class="cal" id="cal" tabindex="0" role="group" aria-label="One square per day, one column per week. Use the arrow keys to pick a day."></div>
-        <div class="day-detail" aria-live="polite">
-          <div class="day-head">
-            <b id="hist-day"></b>
-            <button type="button" class="btn-quiet" id="hist-open">Open</button>
-          </div>
-          <p class="hint" id="hist-note" hidden></p>
-        </div>
-        <div class="subhead">By month</div>
-        <div class="nuts" id="hist-months"></div>
       </section>
 
       <section class="panel" aria-labelledby="gaps-h">
@@ -353,7 +321,6 @@ details > .nuts{margin-top:10px}
 
       <div class="foot">
         <button type="button" class="btn-quiet" id="example-on" hidden>Show an example with sample data</button>
-        <p class="hint">Backup and restore are on the Settings tab.</p>
       </div>
     </div>
 
@@ -367,10 +334,10 @@ details > .nuts{margin-top:10px}
           <label for="gem-model">Model
             <input id="gem-model" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
           </label>
-          <label for="gem-backup">Backup model, used when the first one is overloaded
+          <label for="gem-backup">Backup model
             <input id="gem-backup" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
           </label>
-          <p class="hint">Create a key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. The key is stored only in this browser and sent only to Google. What you type into the food log is sent to Google for analysis. Leave the backup model empty to use only the first one.</p>
+          <p class="hint"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get an API key</a></p>
           <button type="button" class="btn-quiet" id="gem-test">Test key and models</button>
           <p class="hint" id="gem-test-note" role="status"></p>
         </div>
@@ -384,35 +351,21 @@ details > .nuts{margin-top:10px}
           <textarea id="preset-text" rows="2" aria-label="What the saved meal contains" placeholder="Oats with milk, a banana, 2 tbsp peanut butter"></textarea>
           <button class="btn" type="submit">Save meal</button>
         </form>
-        <p class="hint">Saved meals show as buttons under the food box on the Log tab, and one tap adds the meal to the day. A saved meal is estimated the first time you add it. After that it is added instantly with the same numbers.</p>
       </section>
 
       <section class="panel" id="goals" aria-labelledby="goals-h">
         <h2 id="goals-h">Daily goals <small id="goals-summary"></small></h2>
-        <div class="prefs">
-          <label class="wide" for="goals-ref">Standard goals
-            <select id="goals-ref">
-              <option value="dv">General: FDA Daily Values</option>
-              <option value="m">Men 19 to 50: recommended intakes</option>
-              <option value="f">Women 19 to 50: recommended intakes</option>
-            </select>
-          </label>
-          <p class="hint" id="goals-ref-note"></p>
-        </div>
         <div class="goals" id="goals-list"></div>
-        <p class="hint">Leave a box empty to use the standard goal shown in grey. Carbs, fat, saturated fat and added sugar follow your calorie goal unless you set them yourself. Every goal is an amount to get from food, drink and supplements; the vitamin D goal assumes little sun, which the app cannot track. Nutrient amounts are AI estimates, not lab values.</p>
-        <button type="button" class="btn-quiet" id="goals-reset" hidden>Reset all to standard</button>
+        <button type="button" class="btn-quiet" id="goals-reset" hidden>Reset</button>
       </section>
 
       <section class="panel" id="data" aria-labelledby="data-h">
         <h2 id="data-h">Your data <small id="data-summary"></small></h2>
-        <p class="hint">Your journal lives only in this browser on this device. Download a backup now and then; the Gemini key is never part of it.</p>
         <p class="hint" id="backup-last"></p>
         <button type="button" class="btn-quiet" id="backup">Download backup</button>
         <button type="button" class="btn-quiet" id="restore">Restore from backup</button>
         <input type="file" id="restore-file" accept="application/json,.json" aria-label="Backup file" hidden>
         <p class="hint" id="restore-note" role="status"></p>
-        <p class="hint" id="persist-note"></p>
       </section>
     </div>
   </main>
@@ -428,12 +381,22 @@ details > .nuts{margin-top:10px}
   'use strict';
 
   /* ---------- definitions ---------- */
+  // Each is rated bad, normal or good, stored as 1, 2 or 3.
   var RATINGS = [
-    { k: 'diet', name: 'Diet', lo: 'junk', hi: 'clean' },
-    { k: 'sleep', name: 'Sleep', lo: 'poor', hi: 'rested' },
-    { k: 'energy', name: 'Energy', lo: 'drained', hi: 'energetic' },
-    { k: 'mood', name: 'Mood', lo: 'low', hi: 'great' }
+    { k: 'diet', name: 'Diet' },
+    { k: 'sleep', name: 'Sleep' },
+    { k: 'mood', name: 'Mood' }
   ];
+  var TOP = 3;
+  var LEVELS = ['', 'Bad', 'Normal', 'Good']; // what a rating of 1, 2 and 3 is called
+  // The face on each rating button: the same head and eyes, with the mouth turned down, flat or up.
+  var MOUTHS = ['', 'M8 16.4c1.1-1.5 2.4-2.2 4-2.2s2.9.7 4 2.2', 'M8.2 15.2h7.6', 'M8 14.2c1.1 1.5 2.4 2.2 4 2.2s2.9-.7 4-2.2'];
+  function face(v) {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">'
+      + '<circle cx="12" cy="12" r="9.6"/>'
+      + '<circle cx="8.7" cy="9.8" r="1.15" fill="currentColor" stroke="none"/><circle cx="15.3" cy="9.8" r="1.15" fill="currentColor" stroke="none"/>'
+      + '<path d="' + MOUTHS[v] + '"/></svg>';
+  }
   // Things done that day. Any number of them can be picked; a day keeps the keys of the ones
   // done in "acts". hi and lo are how each reads in a sentence about what moves together.
   var ACTS = [
@@ -443,14 +406,13 @@ details > .nuts{margin-top:10px}
     { k: 'reading', name: 'Reading', short: 'Reading', hi: 'reading', lo: 'no reading' }
   ];
   var ACT_POINTS = 0.5; // what each activity done adds to the day's score
-  // Rows of the patterns view: the four ratings, kna (potassium to sodium ratio from the food
-  // log), then one row per activity.
-  var KEYS = ['diet', 'sleep', 'energy', 'mood', 'kna'];
-  var NAMES = { diet: 'Diet', sleep: 'Sleep', energy: 'Energy', mood: 'Mood', kna: 'K : Na' };
+  // What the patterns view compares: the three ratings, kna (potassium to sodium ratio from the
+  // food log), then each activity.
+  var KEYS = ['diet', 'sleep', 'mood', 'kna'];
+  var NAMES = { score: 'Score', diet: 'Diet', sleep: 'Sleep', mood: 'Mood', kna: 'K : Na' };
   var BINARY = {};
   ACTS.forEach(function (a) { KEYS.push(a.k); NAMES[a.k] = a.short; BINARY[a.k] = 1; });
   var KNA_TARGET = 2.5;
-  var TOP = 4; // every rating runs 1 to TOP; a 5 saved by an earlier version counts as TOP
 
   // g: main = energy and macros, limit = stay under, vit, min
   var NUTS = [
@@ -481,23 +443,10 @@ details > .nuts{margin-top:10px}
     { k: 'phosphorus', n: 'Phosphorus', u: 'mg', g: 'min' },
     { k: 'selenium', n: 'Selenium', u: 'µg', g: 'min' }
   ];
-  // Standard goals to choose from. dv = FDA Daily Values, the one figure per nutrient printed on US
-  // food labels; for several nutrients it is set to cover the group that needs the most, so it runs
-  // high for many adults. m and f = recommended intakes (RDA, or AI where there is no RDA) for men
-  // and women aged 19 to 50, from the National Academies' Dietary Reference Intakes summary tables
-  // (2019 edition, which carries the lower potassium figures). Magnesium is the 31-50 value; at
-  // 19-30 it is 400 and 310. All are amounts to eat or drink: the vitamin D figure assumes little
-  // sun. Calories have no single recommended figure, so every set starts from 2,000.
-  var REF = {
-    dv: { kcal: 2000, protein: 50, fiber: 28, vitA: 900, vitC: 90, vitD: 20, vitE: 15, vitK: 120, b1: 1.2, b2: 1.3, b3: 16, b6: 1.7, folate: 400, b12: 2.4, calcium: 1300, iron: 18, magnesium: 420, zinc: 11, potassium: 4700, phosphorus: 1250, selenium: 55 },
-    m: { kcal: 2000, protein: 56, fiber: 38, vitA: 900, vitC: 90, vitD: 15, vitE: 15, vitK: 120, b1: 1.2, b2: 1.3, b3: 16, b6: 1.3, folate: 400, b12: 2.4, calcium: 1000, iron: 8, magnesium: 420, zinc: 11, potassium: 3400, phosphorus: 700, selenium: 55 },
-    f: { kcal: 2000, protein: 46, fiber: 25, vitA: 700, vitC: 75, vitD: 15, vitE: 15, vitK: 90, b1: 1.1, b2: 1.1, b3: 14, b6: 1.3, folate: 400, b12: 2.4, calcium: 1000, iron: 18, magnesium: 320, zinc: 8, potassium: 2600, phosphorus: 700, selenium: 55 }
-  };
-  var REF_NOTE = {
-    dv: 'FDA Daily Values are the single figures printed on US food labels. Several are set for the group that needs the most, so they run high for many adults: iron 18 mg, calcium 1,300 mg, phosphorus 1,250 mg, potassium 4,700 mg, vitamin D 20 µg.',
-    m: 'Recommended daily intakes for men aged 19 to 50 (US National Academies).',
-    f: 'Recommended daily intakes for women aged 19 to 50 (US National Academies).'
-  };
+  // The daily goals the app starts from: the FDA Daily Values, the one figure per nutrient printed
+  // on US food labels. Energy and macros can be replaced by the person's own in Settings; the rest
+  // are fixed. All are amounts to eat or drink: the vitamin D figure assumes little sun.
+  var BASE = { kcal: 2000, protein: 50, fiber: 28, vitA: 900, vitC: 90, vitD: 20, vitE: 15, vitK: 120, b1: 1.2, b2: 1.3, b3: 16, b6: 1.7, folate: 400, b12: 2.4, calcium: 1300, iron: 18, magnesium: 420, zinc: 11, potassium: 4700, phosphorus: 1250, selenium: 55 };
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   // Where the journal is kept in this browser. Versions before the app was named Even kept it
   // under other names, which this one does not read: a journal from then comes across as a
@@ -505,7 +454,6 @@ details > .nuts{margin-top:10px}
   var STORE_KEY = 'even.v1';
   var DAYS_SHOWN = 14, CELL_GAP = 3; // columns in the patterns grid and the space between them, in px
   var MAX_PRESETS = 30;
-  var NOTE_MAX = 200; // characters in a day's note
   // Patterns, nutrients: a day is short on a nutrient under SHORT_AT of its goal, and a nutrient is
   // listed when that happens on at least half of the counted days. Fewer than GAP_MIN_DAYS says nothing.
   var SHORT_AT = 0.75, GAP_MIN_DAYS = 3;
@@ -517,11 +465,9 @@ details > .nuts{margin-top:10px}
     date: today(),
     tab: 'log',
     sel: DAYS_SHOWN - 1,
-    hist: { key: 'mood', weeks: 13, sel: today() }, // the longer view: what it shows, over how many weeks, and the day picked in it
     example: false
   };
   var saveOk = true, saveWarned = false; // whether the last write to this device's storage went through
-  var noteTimer = 0;
   var busy = {};      // meal id -> true while Claude is analysing
   var errs = {};      // meal id -> error code from the last attempt
   var errNote = {};   // meal id -> what the service itself said about that failure
@@ -553,14 +499,10 @@ details > .nuts{margin-top:10px}
   }
   function logged(d) {
     if (!d) return false;
-    return d.diet != null || d.sleep != null || d.energy != null || d.fatigue != null || d.mood != null || !!(d.acts && d.acts.length) || !!d.note || !!(d.meals && d.meals.length);
+    return d.diet != null || d.sleep != null || d.mood != null || !!(d.acts && d.acts.length) || !!(d.meals && d.meals.length);
   }
-  // Energy replaced an earlier Fatigue rating that ran the other way (1 = none, TOP = heavy).
-  // A day saved back then still holds "fatigue" and is read as its mirror image.
   function rating(d, k) {
-    if (!d) return null;
-    var v = d[k];
-    if (typeof v !== 'number' && k === 'energy' && typeof d.fatigue === 'number') v = TOP + 1 - Math.max(1, Math.min(TOP, d.fatigue));
+    var v = d ? d[k] : null;
     return typeof v === 'number' ? Math.max(1, Math.min(TOP, v)) : null;
   }
   function did(d, k) { return !!d && Array.isArray(d.acts) && d.acts.indexOf(k) >= 0; } // whether activity k was done that day
@@ -589,21 +531,21 @@ details > .nuts{margin-top:10px}
       S.days[k].meals.forEach(function (m) { (m.items || []).forEach(function (i) { delete i.n; }); });
     });
   }
-  // One shape for settings, whatever version of the page saved them: goals holds only
-  // the daily goals the person set themselves, keyed like NUTS. presets are the saved meals;
-  // each gains items and n (its nutrient estimate) the first time it is logged.
+  // One shape for settings: goals holds only the daily goals the person set themselves, which
+  // can be energy and the macros, keyed like NUTS. presets are the saved meals; each gains items
+  // and n (its nutrient estimate) the first time it is logged.
   function normSettings(r) {
     var goals = {}, src = r && r.goals, presets = [];
     if (src && typeof src === 'object') {
-      NUTS.forEach(function (n) { var v = +src[n.k]; if (v > 0 && isFinite(v)) goals[n.k] = v; });
-    } else if (r && +r.kcalOwn > 0) goals.kcal = +r.kcalOwn; // a calorie target typed in an earlier version
+      NUTS.forEach(function (n) { var v = +src[n.k]; if (n.g === 'main' && v > 0 && isFinite(v)) goals[n.k] = v; });
+    }
     if (r && Array.isArray(r.presets)) r.presets.slice(0, MAX_PRESETS).forEach(function (p) {
       if (!p || typeof p.text !== 'string' || !p.text.trim()) return;
       var q = { id: String(p.id || uid()), name: String(p.name || '').slice(0, 30), text: p.text.slice(0, 2000) };
       if (p.n && typeof p.n === 'object' && Array.isArray(p.items)) { q.items = p.items; q.n = p.n; }
       presets.push(q);
     });
-    return { goals: goals, ref: r && REF[r.ref] ? r.ref : 'dv', presets: presets, t: r && r.t || 0 };
+    return { goals: goals, presets: presets, t: r && r.t || 0 };
   }
   // A write can fail: storage full, or blocked by the browser. The header then stops claiming
   // the journal is saved, and the first failure also says what to do about it.
@@ -627,16 +569,8 @@ details > .nuts{margin-top:10px}
     if (persistAsked) return;
     persistAsked = true;
     try {
-      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then(renderPersist, function () { /* ignore */ });
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () { /* ignore */ });
     } catch (e) { /* ignore */ }
-  }
-  function renderPersist() {
-    var note = $('persist-note');
-    var unsure = 'This browser may clear the journal if the device runs short of space, so keep a recent backup.';
-    if (!(navigator.storage && navigator.storage.persisted)) { note.textContent = unsure; return; }
-    navigator.storage.persisted().then(function (kept) {
-      note.textContent = kept ? 'This browser has agreed not to clear the journal to free up space.' : unsure;
-    }, function () { note.textContent = unsure; });
   }
   // When the last backup was downloaded, and until when a reminder was put off. Kept apart from
   // the journal so that restoring a backup does not count as making one.
@@ -686,14 +620,14 @@ details > .nuts{margin-top:10px}
   function cleanDay(r) {
     if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
     var d = { meals: [], t: +r.t > 0 && isFinite(+r.t) ? +r.t : 0 }, seen = {};
-    ['diet', 'sleep', 'energy', 'mood', 'fatigue'].forEach(function (k) {
-      if (typeof r[k] === 'number' && isFinite(r[k])) d[k] = Math.max(1, Math.min(5, Math.round(r[k]))); // 5: the top of an earlier version's scale
+    RATINGS.forEach(function (x) {
+      var k = x.k;
+      if (typeof r[k] === 'number' && isFinite(r[k])) d[k] = Math.max(1, Math.min(TOP, Math.round(r[k])));
     });
     if (Array.isArray(r.acts)) {
       var acts = ACTS.map(function (a) { return a.k; }).filter(function (k) { return r.acts.indexOf(k) >= 0; }); // known ones, once each, in the usual order
       if (acts.length) d.acts = acts;
     }
-    if (typeof r.note === 'string' && r.note.trim()) d.note = r.note.trim().slice(0, NOTE_MAX);
     if (Array.isArray(r.meals)) r.meals.slice(0, 100).forEach(function (m) {
       if (!m || typeof m !== 'object' || typeof m.text !== 'string' || !m.text.trim()) return;
       var id = typeof m.id === 'string' && m.id && !seen[m.id] ? m.id : uid();
@@ -746,9 +680,6 @@ details > .nuts{margin-top:10px}
   function renderGemini() {
     $('gem-key').value = G.key; $('gem-model').value = G.model; $('gem-backup').value = G.backup;
     $('gem-summary').textContent = G.key ? 'key saved' : 'no key yet';
-    $('food-note').textContent = G.key
-      ? 'Add each meal as you go. Gemini estimates its nutrients and the totals below update.'
-      : 'Add your Gemini API key in the Settings tab to get nutrient estimates. Entries are saved either way.';
   }
   // Asks Google about each model by name. That needs a working key and costs nothing, so it
   // checks the key and both names without sending any food text.
@@ -789,20 +720,20 @@ details > .nuts{margin-top:10px}
   function buildRatings() {
     var root = $('ratings');
     RATINGS.forEach(function (r) {
-      var row = el('div', 'row');
+      var row = el('div', 'row rate');
       var name = el('span', 'row-name', r.name); name.id = 'lbl-' + r.k;
       var scale = el('div', 'scale');
       scale.setAttribute('role', 'radiogroup'); scale.setAttribute('aria-labelledby', name.id);
       for (var v = 1; v <= TOP; v++) {
-        var b = el('button', '', String(v));
+        var b = el('button');
         b.type = 'button'; b.id = 'rate-' + r.k + '-' + v;
         b.setAttribute('role', 'radio'); b.dataset.k = r.k; b.dataset.v = v;
-        b.setAttribute('aria-label', r.name + ' ' + v + ' of ' + TOP + (v === 1 ? ', ' + r.lo : v === TOP ? ', ' + r.hi : ''));
+        b.setAttribute('aria-label', r.name + ': ' + LEVELS[v].toLowerCase());
+        b.innerHTML = face(v);
+        b.appendChild(el('span', '', LEVELS[v]));
         scale.appendChild(b);
       }
-      var anchors = el('div', 'anchors');
-      anchors.appendChild(el('span', '', r.lo)); anchors.appendChild(el('span', '', r.hi));
-      row.appendChild(name); row.appendChild(scale); row.appendChild(anchors);
+      row.appendChild(name); row.appendChild(scale);
       root.appendChild(row);
     });
     // activities: one on/off button each, any number of them on
@@ -818,16 +749,6 @@ details > .nuts{margin-top:10px}
     arow.appendChild(aname); arow.appendChild(agroup);
     root.appendChild(arow);
 
-    var nrow = el('div', 'row');
-    var nname = el('label', 'row-name', 'Note'); nname.htmlFor = 'day-note';
-    var nbox = el('input', 'note'); nbox.id = 'day-note'; nbox.type = 'text';
-    nbox.maxLength = NOTE_MAX; nbox.autocomplete = 'off'; nbox.placeholder = 'Optional, e.g. travelling, a cold';
-    nrow.appendChild(nname); nrow.appendChild(nbox);
-    root.appendChild(nrow);
-    // saved a moment after the typing stops, and at once when the box is left
-    nbox.addEventListener('input', function () { clearTimeout(noteTimer); noteTimer = setTimeout(saveNote, 600); });
-    nbox.addEventListener('change', saveNote);
-
     root.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
       var d = day(S.date, true);
@@ -836,9 +757,8 @@ details > .nuts{margin-top:10px}
         var on = ACTS.map(function (a) { return a.k; }).filter(function (k) { return did(d, k) !== (k === b.dataset.act); });
         if (on.length) d.acts = on; else delete d.acts;
       } else if (b.dataset.k) {
-        var v = +b.dataset.v, k = b.dataset.k, same = rating(d, k) === v;
-        if (k === 'energy') delete d.fatigue; // the old reversed rating, replaced by this one
-        if (same) delete d[k]; else d[k] = v;
+        var v = +b.dataset.v, k = b.dataset.k;
+        if (rating(d, k) === v) delete d[k]; else d[k] = v; // a second tap on the same face takes the rating away
       } else return;
       touch(S.date); renderRatings();
     });
@@ -862,24 +782,6 @@ details > .nuts{margin-top:10px}
       for (var v = 1; v <= TOP; v++) $('rate-' + r.k + '-' + v).setAttribute('aria-checked', rating(d, r.k) === v ? 'true' : 'false');
     });
     ACTS.forEach(function (a) { $('act-' + a.k).setAttribute('aria-pressed', did(d, a.k) ? 'true' : 'false'); });
-  }
-  // The note box remembers which day its text belongs to, so text typed just before the day
-  // changes (by the arrows, or at midnight) is still saved to the day it was written for.
-  function saveNote() {
-    clearTimeout(noteTimer);
-    var box = $('day-note'), date = box.dataset.date;
-    if (!date) return;
-    var text = box.value.trim().slice(0, NOTE_MAX), d = day(date);
-    if (text === (d && d.note || '')) return;
-    d = day(date, true);
-    if (text) d.note = text; else delete d.note;
-    touch(date);
-  }
-  function renderNote() {
-    var box = $('day-note'), moved = box.dataset.date !== S.date;
-    if (moved) saveNote();
-    box.dataset.date = S.date;
-    if (moved || document.activeElement !== box) { var d = day(S.date); box.value = d && d.note || ''; } // never rewritten under the cursor
   }
 
   var ERR_TEXT = {
@@ -961,11 +863,11 @@ details > .nuts{margin-top:10px}
     NUTS.forEach(function (n) { if (own[n.k] > 0) t[n.k] = own[n.k]; });
     return t;
   }
-  // Goals before any of the person's own: the chosen standard set, with the energy-linked
-  // ones following the calorie goal
+  // Goals before any of the person's own: the built-in set, with the energy-linked ones
+  // following the calorie goal
   function standardGoals() {
-    var ref = REF[S.settings.ref] || REF.dv, kcal = S.settings.goals.kcal || ref.kcal;
-    return Object.assign({}, ref, { carbs: Math.round(kcal * 0.55 / 4), fat: Math.round(kcal * 0.35 / 9), satfat: Math.round(kcal * 0.09 / 9), sugar: Math.round(kcal * 0.10 / 4), sodium: 2300 });
+    var kcal = S.settings.goals.kcal || BASE.kcal;
+    return Object.assign({}, BASE, { carbs: Math.round(kcal * 0.55 / 4), fat: Math.round(kcal * 0.35 / 9), satfat: Math.round(kcal * 0.09 / 9), sugar: Math.round(kcal * 0.10 / 4), sodium: 2300 });
   }
   function kna(d) {
     var t = totals(d);
@@ -1056,7 +958,6 @@ details > .nuts{margin-top:10px}
     var h = el('h2', '', S.date === today() ? 'Today so far' : 'Day total');
     h.appendChild(el('small', '', '% of daily target'));
     wrap.appendChild(h);
-    wrap.appendChild(el('p', 'hint', 'Tap a nutrient to see its main sources.'));
     NUTS.filter(function (n) { return n.g === 'main'; }).forEach(function (n) { wrap.appendChild(nutRow(n, tot, tgt)); });
     wrap.appendChild(el('div', 'subhead', 'Stay under'));
     NUTS.filter(function (n) { return n.g === 'limit'; }).forEach(function (n) { wrap.appendChild(nutRow(n, tot, tgt)); });
@@ -1071,21 +972,18 @@ details > .nuts{margin-top:10px}
     det.appendChild(inner);
     root.appendChild(det);
   }
-  // Daily goals editor: one number box per nutrient, empty meaning the standard goal
-  var GOAL_GROUPS = [['main', 'Energy and macros'], ['limit', 'Stay under'], ['vit', 'Vitamins'], ['min', 'Minerals']];
+  // Daily goals editor: one number box each for energy and the macros. An empty box means the
+  // built-in goal, which shows in it in grey.
   function buildGoals() {
     var root = $('goals-list');
-    GOAL_GROUPS.forEach(function (g) {
-      root.appendChild(el('div', 'subhead', g[1]));
-      NUTS.filter(function (n) { return n.g === g[0]; }).forEach(function (n) {
-        var row = el('label', 'goal'); row.htmlFor = 'goal-' + n.k;
-        row.appendChild(el('span', '', n.n));
-        var box = el('input'); box.id = 'goal-' + n.k; box.type = 'number'; box.min = '0'; box.step = 'any';
-        box.setAttribute('inputmode', 'decimal'); box.dataset.goal = n.k;
-        row.appendChild(box);
-        row.appendChild(el('span', 'goal-unit', n.u));
-        root.appendChild(row);
-      });
+    NUTS.filter(function (n) { return n.g === 'main'; }).forEach(function (n) {
+      var row = el('label', 'goal'); row.htmlFor = 'goal-' + n.k;
+      row.appendChild(el('span', '', n.n));
+      var box = el('input'); box.id = 'goal-' + n.k; box.type = 'number'; box.min = '0'; box.step = 'any';
+      box.setAttribute('inputmode', 'decimal'); box.dataset.goal = n.k;
+      row.appendChild(box);
+      row.appendChild(el('span', 'goal-unit', n.u));
+      root.appendChild(row);
     });
     root.addEventListener('change', function (e) {
       var k = e.target.dataset && e.target.dataset.goal; if (!k) return;
@@ -1104,10 +1002,8 @@ details > .nuts{margin-top:10px}
       box.value = own[n.k] > 0 ? own[n.k] : '';
       box.placeholder = String(std[n.k]);
     });
-    $('goals-summary').textContent = count ? count + ' of your own' : 'standard';
+    $('goals-summary').textContent = count ? count + ' set' : 'none set';
     $('goals-reset').hidden = !count;
-    $('goals-ref').value = S.settings.ref;
-    $('goals-ref-note').textContent = REF_NOTE[S.settings.ref];
   }
   function saveSettings() {
     S.settings.t = Date.now();
@@ -1129,7 +1025,7 @@ details > .nuts{margin-top:10px}
       var li = el('li', 'meal'), body = el('div', 'meal-body');
       if (p.name) body.appendChild(el('div', 'meal-text preset-name', p.name));
       body.appendChild(el('div', p.name ? 'meal-sub' : 'meal-text', p.text));
-      body.appendChild(el('div', 'meal-sub', p.n ? num(p.n.kcal || 0) + ' kcal' : 'Estimated the first time you add it'));
+      body.appendChild(el('div', 'meal-sub', p.n ? num(p.n.kcal || 0) + ' kcal' : 'Not estimated yet'));
       var x = el('button', 'meal-x', '×'); x.type = 'button'; x.dataset.drop = p.id;
       x.setAttribute('aria-label', 'Remove saved meal ' + presetLabel(p));
       li.appendChild(body); li.appendChild(x);
@@ -1139,7 +1035,7 @@ details > .nuts{margin-top:10px}
   }
   function renderLog() {
     if (editing && editing.date !== S.date) { editing = null; $('food-text').value = ''; } // an edit does not follow to another day
-    renderEdit(); renderDate(); renderRatings(); renderNote(); renderMeals(); renderNutrients(); renderBackup();
+    renderEdit(); renderDate(); renderRatings(); renderMeals(); renderNutrients(); renderBackup();
     autoSplit();
   }
 
@@ -1426,15 +1322,14 @@ details > .nuts{margin-top:10px}
     }
     for (var i = 41; i >= 0; i--) {
       if (rnd() < 0.08 && i > 0) continue;
-      var sleep = clamp(1.5 + rnd() * 2.9), diet = clamp(1.5 + rnd() * 2.8);
+      var sleep = clamp(0.9 + rnd() * 2.6), diet = clamp(0.9 + rnd() * 2.5);
       var odds = { workout: 0.4, cardio: 0.3, piano: 0.6, reading: 0.5 };
       var acts = ACTS.map(function (a) { return a.k; }).filter(function (k) { return rnd() < odds[k]; });
       var rec0 = { acts: acts }, moved = did(rec0, 'workout') || did(rec0, 'cardio');
-      var ratio = Math.max(0.3, 0.2 + diet * 0.55 + (rnd() - 0.5) * 2);
+      var ratio = Math.max(0.3, 0.3 + diet * 0.8 + (rnd() - 0.5) * 2);
       var rec = out[addDays(t, -i)] = {
         sleep: sleep, diet: diet,
-        energy: clamp(sleep + (rnd() - 0.5) * 1.6 + (diet - 2.5) * 0.3),
-        mood: clamp(0.8 + sleep * 0.5 + (did(rec0, 'piano') ? 0.6 : 0) + (moved ? 0.5 : 0) + (rnd() - 0.5) * 1.4),
+        mood: clamp(0.5 + sleep * 0.5 + (did(rec0, 'piano') ? 0.4 : 0) + (moved ? 0.4 : 0) + (rnd() - 0.5) * 1.2),
         meals: [{ id: 'x' + i, at: 0, text: '', items: [], n: food(i, ratio) }]
       };
       if (acts.length) rec.acts = acts;
@@ -1507,8 +1402,8 @@ details > .nuts{margin-top:10px}
     function strongest(list) { return list.sort(function (p, q) { return Math.abs(q.r) - Math.abs(p.r); }).slice(0, 5); }
     return { same: strongest(same), next: strongest(next), count: dates.length };
   }
-  var HI = { diet: 'cleaner eating', sleep: 'better sleep', energy: 'more energy', mood: 'a better mood', kna: 'a higher potassium-to-sodium ratio' };
-  var LO = { diet: 'less clean eating', sleep: 'worse sleep', energy: 'less energy', mood: 'a lower mood', kna: 'a lower potassium-to-sodium ratio' };
+  var HI = { diet: 'a better diet', sleep: 'better sleep', mood: 'a better mood', kna: 'a higher potassium-to-sodium ratio' };
+  var LO = { diet: 'a worse diet', sleep: 'worse sleep', mood: 'a worse mood', kna: 'a lower potassium-to-sodium ratio' };
   ACTS.forEach(function (a) { HI[a.k] = a.hi; LO[a.k] = a.lo; });
   function sentence(l) {
     var first = HI[l.a].charAt(0).toUpperCase() + HI[l.a].slice(1), second = l.r > 0 ? HI[l.b] : LO[l.b];
@@ -1526,18 +1421,22 @@ details > .nuts{margin-top:10px}
     if (d.getFullYear() !== new Date().getFullYear()) o.year = 'numeric';
     return d.toLocaleDateString(undefined, o);
   }
-  // A day's score: the mean of the four ratings, plus half a point for each activity done. Only days with all four ratings count.
-  var SCORE_MAX = TOP + ACTS.length * ACT_POINTS;
+  // A day's score: a point for each rating that is good, none for normal, a point off for bad,
+  // and half a point for each activity done. So it runs from -3 to SCORE_MAX, which is 5. A day
+  // with no rating and no activity has no score.
+  var SCORE_MAX = RATINGS.length + ACTS.length * ACT_POINTS;
   function dayScore(d) {
     if (!d) return null;
-    var sum = 0;
-    for (var i = 0; i < RATINGS.length; i++) {
-      var v = rating(d, RATINGS[i].k);
-      if (v == null) return null;
-      sum += v;
-    }
-    return sum / RATINGS.length + ACT_POINTS * ACTS.filter(function (a) { return did(d, a.k); }).length;
+    var sum = 0, any = false;
+    RATINGS.forEach(function (r) {
+      var v = rating(d, r.k);
+      if (v != null) { sum += v - 2; any = true; }
+    });
+    var done = ACTS.filter(function (a) { return did(d, a.k); }).length;
+    return any || done ? sum + ACT_POINTS * done : null;
   }
+  // which of the five score colours a score is drawn in: 1 for a score of 1 or less, up to 5
+  function scoreLevel(s) { return Math.max(1, Math.min(5, Math.round(s))); }
   // the highest-scoring day on record; the latest one wins a tie
   function bestDay(days) {
     var best = null;
@@ -1547,7 +1446,11 @@ details > .nuts{margin-top:10px}
     });
     return best;
   }
-  function fmtScore(v) { return v.toFixed(1).replace(/\.0$/, ''); }
+  function fmtScore(v) {
+    var r = Math.round(v * 10) / 10;
+    return (r < 0 ? '−' : '') + Math.abs(r).toFixed(1).replace(/\.0$/, '');
+  }
+  function signed(n) { return n > 0 ? '+' + n : n < 0 ? '−' + -n : '0'; }
   // Which vitamins and minerals keep falling short, and which stay-under nutrients keep going over.
   // Today is left out because it is not over, and so is a day with under half the calorie goal
   // logged: most likely only part of its food was written down, which would make everything look short.
@@ -1590,8 +1493,7 @@ details > .nuts{margin-top:10px}
   // entries added later to past days. Changing a goal, restoring a backup or receiving days from
   // another device works them out again straight away.
   var SNAP_KEY = 'even.patterns', snap = null;
-  var SNAP_V = 3; // goes up when the rules change, so a result kept from the old rules is not shown
-  var AT_MIDNIGHT = ' Updates once a day at midnight, so today is not counted yet.';
+  var SNAP_V = 4; // goes up when the rules change, so a result kept from the old rules is not shown
   function buildSnap(days, t) {
     var past = {};
     Object.keys(days).forEach(function (k) { if (k < t) past[k] = days[k]; });
@@ -1617,18 +1519,15 @@ details > .nuts{margin-top:10px}
   function renderGaps(res) {
     var box = $('gaps'), note = $('gaps-note');
     box.textContent = '';
-    if (res.count < GAP_MIN_DAYS) {
-      var left = GAP_MIN_DAYS - res.count;
-      note.textContent = 'Shows which nutrients you are often short on or over, after ' + GAP_MIN_DAYS + ' full days of food logging. ' + left + ' to go.' + AT_MIDNIGHT;
-      return;
-    }
+    note.textContent = res.count < GAP_MIN_DAYS ? 'Needs ' + GAP_MIN_DAYS + ' full days of food logging.' : '';
+    note.hidden = res.count >= GAP_MIN_DAYS;
+    if (res.count < GAP_MIN_DAYS) return;
     box.appendChild(el('div', 'subhead', 'Often short'));
     if (res.low.length) res.low.forEach(function (g) { box.appendChild(gapRow(g, false, res.count)); });
     else box.appendChild(el('p', 'hint', 'No vitamin or mineral is regularly short.'));
     box.appendChild(el('div', 'subhead', 'Often over the limit'));
     if (res.high.length) res.high.forEach(function (g) { box.appendChild(gapRow(g, true, res.count)); });
     else box.appendChild(el('p', 'hint', 'Nothing is regularly over its limit.'));
-    note.textContent = 'From ' + res.count + ' full days of food logging. Short means under ' + SHORT_AT * 100 + '% of the goal on at least half of those days. Days with under half your calorie goal logged are left out.' + AT_MIDNIGHT;
   }
 
   function renderPatterns() {
@@ -1643,8 +1542,8 @@ details > .nuts{margin-top:10px}
     var cur = scoreMean(days, week), prev = scoreMean(days, dates.slice(-14, -7));
     var moved = cur != null && prev != null && fmtScore(cur) !== fmtScore(prev);
     [[cur == null ? '–' : fmtScore(cur), cur == null ? '' : '/' + SCORE_MAX + (moved ? (cur > prev ? ' ↑' : ' ↓') : ''),
-      'average day this week' + (cur == null ? ' · needs all four ratings' : prev == null ? '' : ' · ' + fmtScore(prev) + ' the week before')],
-     [best ? fmtScore(best.score) : '–', best ? '/' + SCORE_MAX : '', best ? 'best day on record · ' + dayLabel(best.date) : 'best day on record · needs all four ratings']
+      'average day this week' + (cur == null || prev == null ? '' : ' · ' + fmtScore(prev) + ' the week before')],
+     [best ? fmtScore(best.score) : '–', best ? '/' + SCORE_MAX : '', 'best day on record' + (best ? ' · ' + dayLabel(best.date) : '')]
     ].forEach(function (s) {
       var box = el('div'), dt = el('dt', '', String(s[0]));
       if (s[1]) dt.appendChild(el('span', '', s[1]));
@@ -1652,26 +1551,35 @@ details > .nuts{margin-top:10px}
       st.appendChild(box);
     });
 
-    // heat strip: one row per parameter, one column per day, one shared 1-4 ramp
-    var labels = $('strip-labels'), plot = $('plot'), avgs = $('strip-avgs');
+    // Heat strip: one row per parameter, one column per day. The score row is drawn in the five
+    // score colours; a rating, and the K : Na ratio, in the bad, normal and good ones.
+    // The figure at the end of a row is for the last 7 days: the average score, a rating's points
+    // added up, the ratio, or how many times an activity was done. An arrow compares it with the
+    // 7 days before.
+    var labels = $('strip-labels'), plot = $('plot'), avgs = $('strip-avgs'), before = dates.slice(-14, -7);
     labels.textContent = ''; plot.textContent = ''; avgs.textContent = '';
-    KEYS.forEach(function (k) {
+    ['score'].concat(KEYS).forEach(function (k) {
       labels.appendChild(el('div', '', NAMES[k]));
       var row = el('div', 'cells');
       dates.forEach(function (d) {
-        var c = el('div', 'cell'), v = val(days, k, d);
-        if (BINARY[k]) { if (v === 1) c.dataset.v = 'on'; }
-        else if (v != null) c.dataset.v = k === 'kna' ? knaLevel(v) : v;
+        var c = el('div', 'cell');
+        if (k === 'score') { var sc = dayScore(days[d]); if (sc != null) c.dataset.s = scoreLevel(sc); }
+        else {
+          var v = val(days, k, d);
+          if (BINARY[k]) { if (v === 1) c.dataset.v = 'on'; }
+          else if (v != null) c.dataset.r = k === 'kna' ? knaLevel(v) : v;
+        }
         row.appendChild(c);
       });
       plot.appendChild(row);
       var cell = el('div');
-      if (BINARY[k]) { cell.textContent = String(countOn(days, k, week)); cell.appendChild(el('span', '', '×')); } // times in the last 7 days
+      if (BINARY[k]) { cell.textContent = String(countOn(days, k, week)); cell.appendChild(el('span', '', '×')); }
       else {
-        var avg = k === 'kna' ? knaMean : mean;
-        var cur = avg(days, k, week), prev = avg(days, k, dates.slice(-14, -7));
-        cell.textContent = cur == null ? '–' : cur.toFixed(1);
-        if (cur != null && prev != null && Math.abs(cur - prev) >= 0.3) cell.appendChild(el('span', '', cur > prev ? ' ↑' : ' ↓'));
+        var a, b, step = 0.3;
+        if (k === 'score') { a = cur; b = prev; cell.textContent = a == null ? '–' : fmtScore(a); }
+        else if (k === 'kna') { a = knaMean(days, k, week); b = knaMean(days, k, before); cell.textContent = a == null ? '–' : a.toFixed(1); }
+        else { a = points(days, k, week); b = points(days, k, before); step = 2; cell.textContent = a == null ? '–' : signed(a); }
+        if (a != null && b != null && Math.abs(a - b) >= step) cell.appendChild(el('span', '', a > b ? ' ↑' : ' ↓'));
       }
       avgs.appendChild(cell);
     });
@@ -1682,7 +1590,6 @@ details > .nuts{margin-top:10px}
     axis.appendChild(el('span', '', shortDate(dates[DAYS_SHOWN / 2 - 1])));
     axis.appendChild(el('span', '', 'Today'));
     renderSelection();
-    renderHistory();
     // the two sections below change once a day; the example is always worked out fresh
     var once = S.example ? buildSnap(days, today()) : daily();
     renderGaps(once.gaps);
@@ -1690,9 +1597,9 @@ details > .nuts{margin-top:10px}
     // links
     var res = once.links, box = $('links'), note = $('links-note');
     box.textContent = '';
-    if (res.count < 7) {
-      note.textContent = 'Links between your numbers appear after 7 logged days. ' + (7 - res.count) + ' to go.' + AT_MIDNIGHT;
-    } else {
+    note.textContent = res.count < 7 ? 'Needs 7 logged days.' : '';
+    note.hidden = res.count >= 7;
+    if (res.count >= 7) {
       // two lists, so links from one day to the next are not crowded out by same-day ones
       [['On the same day', res.same, 'No clear same-day links yet.'],
        ['From one day to the next', res.next, 'No clear next-day links yet.']].forEach(function (g) {
@@ -1708,15 +1615,15 @@ details > .nuts{margin-top:10px}
           box.appendChild(row);
         });
       });
-      note.textContent = 'Correlations across ' + res.count + ' logged days. Only links that chance alone would rarely produce are listed, so the fewer days there are, the stronger a link has to be to show. Sleep is the night before the day it is rated on, so a next-day link to sleep is about the night in between. A link is a hint to test, not proof of cause.' + AT_MIDNIGHT;
     }
     var realCount = Object.keys(S.days).filter(function (d) { return logged(S.days[d]); }).length;
     $('example-on').hidden = S.example || realCount >= 7;
   }
-  function mean(days, k, dates) {
+  // what one rating added to and took off the score over the given dates: good days minus bad days
+  function points(days, k, dates) {
     var s = 0, n = 0;
-    dates.forEach(function (d) { var v = val(days, k, d); if (v != null) { s += v; n++; } });
-    return n ? s / n : null;
+    dates.forEach(function (d) { var v = val(days, k, d); if (v != null) { s += v - 2; n++; } });
+    return n ? s : null;
   }
   function renderSelection() {
     var days = source(), dates = windowDates(), d = dates[S.sel], sel = $('sel');
@@ -1725,124 +1632,18 @@ details > .nuts{margin-top:10px}
     var rec = days[d], has = logged(rec), ratio = has ? kna(rec) : null;
     $('day-name').textContent = dayLabel(d) + (has ? '' : ' · no entry');
     var out = $('day-detail'); out.textContent = '';
-    RATINGS.map(function (r) { return [r.name, has && rating(rec, r.k) != null ? String(rating(rec, r.k)) : '–']; })
+    var sc = has ? dayScore(rec) : null;
+    [['Score', sc != null ? fmtScore(sc) + ' / ' + SCORE_MAX : '–']]
+      .concat(RATINGS.map(function (r) { var v = has ? rating(rec, r.k) : null; return [r.name, v != null ? LEVELS[v] : '–']; }))
       .concat([
         ['K : Na', ratio != null ? fmtRatio(ratio) + ' : 1' : '–'],
-        ['Activity', has ? ACTS.filter(function (a) { return did(rec, a.k); }).map(function (a) { return a.name; }).join(', ') || 'None' : '–'],
-        ['Note', has && rec.note ? rec.note : '–']
+        ['Activity', has ? ACTS.filter(function (a) { return did(rec, a.k); }).map(function (a) { return a.name; }).join(', ') || 'None' : '–']
       ]).forEach(function (p) {
         out.appendChild(el('dt', '', p[0])); out.appendChild(el('dd', '', p[1]));
       });
     $('open-day').hidden = S.example;
   }
 
-  /* ---------- patterns view: the longer view ---------- */
-  // One measure at a time over 3, 6 or 12 months: a square per day, then one line per month.
-  var HIST_KEYS = KEYS.concat(['score']);
-  var HIST_NAMES = { score: 'Day score' };
-  KEYS.forEach(function (k) { HIST_NAMES[k] = NAMES[k]; });
-  function mondayOf(s) { var d = parse(s); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return fmtDate(d); }
-  function histStart() { return addDays(mondayOf(today()), -(S.hist.weeks - 1) * 7); }
-  function histVal(days, k, date) { return k === 'score' ? dayScore(days[date]) : val(days, k, date); }
-  // which step of the shared 1-4 ramp a value is drawn in
-  function histLevel(k, v) {
-    if (v == null) return null;
-    if (BINARY[k]) return v === 1 ? 'on' : null;
-    if (k === 'kna') return knaLevel(v);
-    if (k === 'score') return Math.max(1, Math.min(TOP, Math.round(v / SCORE_MAX * TOP)));
-    return v;
-  }
-  function histText(days, k, date) {
-    var d = days[date];
-    if (!logged(d)) return 'no entry';
-    if (k === 'score') { var s = dayScore(d); return s == null ? 'no day score, it needs all four ratings' : 'day score ' + fmtScore(s) + ' of ' + SCORE_MAX; }
-    if (k === 'kna') { var r = kna(d); return 'K : Na ' + (r == null ? '–' : fmtRatio(r) + ' : 1'); }
-    if (BINARY[k]) return NAMES[k].toLowerCase() + (val(days, k, date) === 1 ? ' done' : ' not done');
-    var v = rating(d, k);
-    return NAMES[k].toLowerCase() + ' ' + (v == null ? 'not rated' : v + ' of ' + TOP);
-  }
-  // One measure over one calendar month, up to today: the figure to show and how full its bar is
-  function monthStat(days, k, ym) {
-    var dates = [], d = ym + '-01', t = today();
-    while (d.slice(0, 7) === ym && d <= t) { dates.push(d); d = addDays(d, 1); }
-    var n = dates.filter(function (x) { return logged(days[x]); }).length;
-    if (!n) return null;
-    if (BINARY[k]) {
-      var on = countOn(days, k, dates);
-      return { b: String(on), rest: ' of ' + n + ' logged days', frac: on / n };
-    }
-    if (k === 'kna') {
-      var r = knaMean(days, k, dates);
-      return r == null ? null : { b: fmtRatio(r) + ' : 1', rest: ' · target ' + KNA_TARGET + ' : 1', frac: r / KNA_TARGET };
-    }
-    var sum = 0, c = 0;
-    dates.forEach(function (x) { var v = histVal(days, k, x); if (v != null) { sum += v; c++; } });
-    if (!c) return null;
-    return { b: (sum / c).toFixed(1), rest: ' avg · ' + c + (c === 1 ? ' day' : ' days'), frac: sum / c / (k === 'score' ? SCORE_MAX : TOP) };
-  }
-  function renderHistory() {
-    var days = source(), k = S.hist.key, W = S.hist.weeks, t = today(), start = histStart();
-    if (S.hist.sel < start || S.hist.sel > t) S.hist.sel = t;
-    $('hist-key').value = k; $('hist-weeks').value = W;
-    var first = parse(start), o = { day: 'numeric', month: 'short' };
-    if (first.getFullYear() !== new Date().getFullYear()) o.year = 'numeric';
-    $('hist-range').textContent = 'since ' + first.toLocaleDateString(undefined, o);
-
-    var cal = $('cal'), heads = $('cal-months'), yms = [];
-    cal.textContent = ''; heads.textContent = '';
-    cal.style.setProperty('--w', W); heads.style.setProperty('--w', W);
-    for (var i = 0; i < W * 7; i++) {
-      var date = addDays(start, i), c = el('div', 'cell');
-      if (date > t) c.className += ' is-out';
-      else {
-        c.dataset.date = date;
-        var lv = histLevel(k, histVal(days, k, date));
-        if (lv != null) c.dataset.v = lv;
-        if (yms.indexOf(date.slice(0, 7)) < 0) yms.push(date.slice(0, 7));
-        // a month is named above the week its first day falls in; too near the right edge of a year's worth there is no room
-        var col = Math.floor(i / 7);
-        if (date.slice(8) === '01' && (W <= 26 || col < W - 2)) {
-          var head = el('span', '', parse(date).toLocaleDateString(undefined, { month: 'short' }));
-          head.style.gridColumn = String(col + 1);
-          heads.appendChild(head);
-        }
-      }
-      cal.appendChild(c);
-    }
-    renderHistSel();
-
-    var box = $('hist-months'); box.textContent = '';
-    yms.reverse().forEach(function (ym) {
-      var st = monthStat(days, k, ym); if (!st) return;
-      var m = parse(ym + '-01'), mo = { month: 'long' };
-      if (m.getFullYear() !== new Date().getFullYear()) mo.year = 'numeric';
-      var name = m.toLocaleDateString(undefined, mo), pct = Math.round(Math.min(1, st.frac) * 100);
-      var row = el('div', 'nut');
-      row.appendChild(el('span', '', name));
-      var v = el('span', 'nut-val');
-      v.appendChild(el('b', '', st.b)); v.appendChild(document.createTextNode(st.rest));
-      row.appendChild(v);
-      var bar = el('div', 'bar');
-      bar.setAttribute('role', 'meter'); bar.setAttribute('aria-label', HIST_NAMES[k] + ' in ' + name);
-      bar.setAttribute('aria-valuemin', '0'); bar.setAttribute('aria-valuemax', '100'); bar.setAttribute('aria-valuenow', String(pct));
-      bar.setAttribute('aria-valuetext', st.b + st.rest);
-      var fill = el('i'); fill.style.width = pct + '%';
-      bar.appendChild(fill); row.appendChild(bar);
-      box.appendChild(row);
-    });
-    if (!box.firstChild) box.appendChild(el('p', 'hint', 'Nothing to show for this period yet.'));
-  }
-  function renderHistSel() {
-    var days = source(), date = S.hist.sel, cal = $('cal');
-    var old = cal.querySelector('.is-sel'), now = cal.querySelector('[data-date="' + date + '"]');
-    if (old) old.classList.remove('is-sel');
-    if (now) now.classList.add('is-sel');
-    $('hist-day').textContent = dayLabel(date) + ' · ' + histText(days, S.hist.key, date);
-    var rec = days[date], note = $('hist-note');
-    note.hidden = !(rec && rec.note);
-    note.textContent = rec && rec.note || '';
-    $('hist-open').hidden = S.example;
-  }
   function renderAll() { renderLog(); if (S.tab === 'patterns') renderPatterns(); }
 
   /* ---------- wiring ---------- */
@@ -1854,7 +1655,7 @@ details > .nuts{margin-top:10px}
     });
     if (tab === 'patterns') renderPatterns();
     else if (tab === 'log') renderLog();
-    else { renderGoals(); renderBackup(); renderPersist(); }
+    else { renderGoals(); renderBackup(); }
   }
   function wire() {
     $('tab-log').onclick = function () { setTab('log'); };
@@ -1912,11 +1713,10 @@ details > .nuts{margin-top:10px}
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('food-form').requestSubmit();
     });
 
-    $('goals-ref').onchange = function () { S.settings.ref = REF[this.value] ? this.value : 'dv'; staleSnap(); saveSettings(); };
     $('goals-reset').onclick = function () {
       var old = S.settings.goals;
       S.settings.goals = {}; staleSnap(); saveSettings();
-      toast('Goals reset to standard', function () { S.settings.goals = old; staleSnap(); saveSettings(); });
+      toast('Goals reset', function () { S.settings.goals = old; staleSnap(); saveSettings(); });
     };
 
     // nutrient rows open and close their list of sources
@@ -2029,49 +1829,23 @@ details > .nuts{margin-top:10px}
       rd.readAsText(f);
     };
 
-    // the longer view: what it shows and how far back, then tap, drag or arrow keys to pick a day
-    HIST_KEYS.forEach(function (k) { var o = el('option', '', HIST_NAMES[k]); o.value = k; $('hist-key').appendChild(o); });
-    $('hist-key').onchange = function () { S.hist.key = HIST_NAMES[this.value] ? this.value : 'mood'; renderHistory(); };
-    $('hist-weeks').onchange = function () { S.hist.weeks = +this.value === 26 || +this.value === 53 ? +this.value : 13; renderHistory(); };
-    var cal = $('cal'), calDown = false;
-    function calPick(e) {
-      var c = document.elementFromPoint(e.clientX, e.clientY);
-      c = c && c.closest ? c.closest('#cal .cell[data-date]') : null;
-      if (!c || c.dataset.date === S.hist.sel) return;
-      S.hist.sel = c.dataset.date; renderHistSel();
-    }
-    cal.addEventListener('pointerdown', function (e) { calDown = true; calPick(e); });
-    cal.addEventListener('pointermove', function (e) { if (calDown || e.pointerType === 'mouse') calPick(e); });
-    window.addEventListener('pointerup', function () { calDown = false; });
-    window.addEventListener('pointercancel', function () { calDown = false; });
-    cal.addEventListener('keydown', function (e) {
-      var step = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 }[e.key];
-      if (!step) return;
-      e.preventDefault();
-      var to = addDays(S.hist.sel, step);
-      if (to < histStart() || to > today()) return;
-      S.hist.sel = to; renderHistSel();
-    });
-    $('hist-open').onclick = function () { S.date = S.hist.sel; setTab('log'); };
-
     // The day changes while the app is open: in a tab left in the background overnight, and in
     // one still on screen at midnight. Either way the log should not go on filling yesterday
     // under the heading "Today". It moves to the new day unless something is half typed in the
-    // food box or the note, which is then left on its day, now correctly headed "Yesterday".
+    // food box, which is then left on its day, now correctly headed "Yesterday".
     function newDay() {
       var t = today();
       if (wire.lastSeen === t) return false;
-      var typing = !!editing || !!$('food-text').value.trim() || document.activeElement === $('day-note');
+      var typing = !!editing || !!$('food-text').value.trim();
       if (S.date === wire.lastSeen && !typing) S.date = t;
       wire.lastSeen = t;
       return true;
     }
     wire.lastSeen = today();
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState !== 'visible') { saveNote(); return; }
+      if (document.visibilityState !== 'visible') return;
       newDay(); renderAll();
     });
-    window.addEventListener('pagehide', saveNote);
     setInterval(function () { if (newDay()) renderAll(); }, 30000);
   }
 
