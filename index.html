@@ -230,10 +230,16 @@ details > .nuts,details > .goals{margin-top:10px}
 .export{width:100%;min-height:120px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:9px;background:var(--bg);padding:8px}
 .foot{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 
-.toast{position:fixed;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:428px;margin-inline:auto;background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 10px 10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:500;z-index:20}
+.toast{position:fixed;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:428px;margin-inline:auto;background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 10px 10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:500;z-index:20;touch-action:pan-y;user-select:none;-webkit-user-select:none;transition:opacity .25s ease,transform .25s ease}
+/* it fades in and out, and can be pushed off to either side */
+.toast.is-out{opacity:0;transform:translateY(10px)}
+.toast.is-drag{transition:none}
+@media (prefers-reduced-motion: reduce){.toast{transition:none}}
 .toast button{color:var(--bg);font-weight:700;padding:6px 10px;text-decoration:underline;text-underline-offset:2px}
 
 .sync.is-bad{color:var(--over);font-weight:600}
+.btn-danger{color:var(--over);border-color:var(--over)}
+.wipe{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--over);border-radius:10px;font-size:13.5px}
 .banner-acts{display:flex;gap:6px;flex:none}
 .day-rows dd{overflow-wrap:anywhere;min-width:0}
 .prefs .btn-quiet{justify-self:start}
@@ -374,7 +380,6 @@ details > .nuts,details > .goals{margin-top:10px}
           <label for="gem-backup">Backup model
             <input id="gem-backup" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
           </label>
-          <p class="hint"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get an API key</a></p>
           <button type="button" class="btn-quiet" id="gem-test">Test key and models</button>
           <p class="hint" id="gem-test-note" role="status"></p>
         </div>
@@ -403,6 +408,14 @@ details > .nuts,details > .goals{margin-top:10px}
         <button type="button" class="btn-quiet" id="restore">Restore from backup</button>
         <input type="file" id="restore-file" accept="application/json,.json" aria-label="Backup file" hidden>
         <p class="hint" id="restore-note" role="status"></p>
+        <button type="button" class="btn-quiet btn-danger" id="wipe">Reset all data</button>
+        <div class="wipe" id="wipe-confirm" hidden>
+          <p id="wipe-text"></p>
+          <span class="banner-acts">
+            <button type="button" class="btn-quiet btn-danger" id="wipe-yes">Erase everything</button>
+            <button type="button" class="btn-quiet" id="wipe-no">Cancel</button>
+          </span>
+        </div>
       </section>
     </div>
   </main>
@@ -508,7 +521,8 @@ details > .nuts,details > .goals{margin-top:10px}
   var srcOpen = {};   // nutrient key -> true while its sources are shown
   var editing = null; // { date, id } of the entry being rewritten in the text box; it is left out of the list and the totals meanwhile
   var splitTried = {}, splitting = false; // see autoSplit
-  var toastTimer = 0, undoFn = null, exampleDays = null;
+  var toastTimer = 0, toastGone = 0, undoFn = null, exampleDays = null;
+  var TOAST_MS = 3500, TOAST_FADE = 250; // how long a message stays up, and how long it takes to fade
 
   /* ---------- small helpers ---------- */
   function $(id) { return document.getElementById(id); }
@@ -554,7 +568,14 @@ details > .nuts,details > .goals{margin-top:10px}
       if (raw && raw.days) S.days = raw.days;
       if (raw && raw.settings) S.settings = normSettings(raw.settings);
     } catch (e2) { /* unreadable: start empty */ }
+    // days still stored the way an earlier version wrote them are brought to today's shape once
+    var fixed = false;
+    Object.keys(S.days).forEach(function (k) {
+      var d = S.days[k];
+      if (d && typeof d === 'object' && (isOldDay(d) || 'note' in d)) { S.days[k] = cleanDay(d); fixed = true; }
+    });
     trimOld();
+    if (fixed) { staleSnap(); saveLocal(); }
   }
   // Per-food figures are only looked at for recent days and are the bulk of what a day stores,
   // so older days keep just each meal's totals. That keeps years of entries within browser storage.
@@ -640,8 +661,14 @@ details > .nuts,details > .goals{margin-top:10px}
   }
   function downloadBackup() {
     // Everything needed to rebuild the journal elsewhere: the days, the settings (goals and
-    // saved meals) and the two model names. The API key is deliberately left out.
-    var json = JSON.stringify({ app: 'even', days: S.days, settings: S.settings, gemini: { model: G.model, backup: G.backup } }, null, 1);
+    // saved meals) and the two model names. The API key is deliberately left out. Every day goes
+    // through cleanDay, the same check a restore applies, so the file holds only what a restore reads.
+    var days = {};
+    Object.keys(S.days).sort().forEach(function (k) {
+      var d = DATE_RE.test(k) ? cleanDay(S.days[k]) : null;
+      if (d && logged(d)) days[k] = d;
+    });
+    var json = JSON.stringify({ app: 'even', days: days, settings: normSettings(S.settings), gemini: { model: G.model, backup: G.backup } }, null, 1);
     var a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
     a.download = 'even-' + today() + '.json';
@@ -649,14 +676,23 @@ details > .nuts,details > .goals{margin-top:10px}
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
     B.at = Date.now(); B.later = 0; saveBackupMeta(); renderBackup();
   }
-  // A day read from a backup file, reduced to the fields and value ranges the app itself writes.
-  // Anything else in the file is dropped; a day that is not an object at all comes back as null.
+  // A day as a version before bad / normal / good wrote it: ratings ran from 1 to 4 and there was
+  // an energy rating (before that, fatigue). Such a day is told by those, or by a rating above TOP.
+  function isOldDay(r) {
+    return typeof r.energy === 'number' || typeof r.fatigue === 'number'
+      || RATINGS.some(function (x) { return typeof r[x.k] === 'number' && r[x.k] > TOP; });
+  }
+  // A day reduced to the fields and value ranges the app itself writes: the shape of a day in
+  // storage and in a backup file. Anything else is dropped; what is not an object at all comes
+  // back as null. An old day's ratings are carried over: 1 and 2 were bad, 3 normal, 4 good.
   function cleanDay(r) {
     if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
-    var d = { meals: [], t: +r.t > 0 && isFinite(+r.t) ? +r.t : 0 }, seen = {};
+    var d = { meals: [], t: +r.t > 0 && isFinite(+r.t) ? +r.t : 0 }, seen = {}, old = isOldDay(r);
     RATINGS.forEach(function (x) {
-      var k = x.k;
-      if (typeof r[k] === 'number' && isFinite(r[k])) d[k] = Math.max(1, Math.min(TOP, Math.round(r[k])));
+      var k = x.k, v = r[k];
+      if (typeof v !== 'number' || !isFinite(v)) return;
+      v = Math.round(v);
+      d[k] = old ? (v <= 2 ? 1 : v === 3 ? 2 : 3) : Math.max(1, Math.min(TOP, v));
     });
     if (Array.isArray(r.acts)) {
       var acts = ACTS.map(function (a) { return a.k; }).filter(function (k) { return r.acts.indexOf(k) >= 0; }); // known ones, once each, in the usual order
@@ -1379,9 +1415,21 @@ details > .nuts,details > .goals{margin-top:10px}
   function toast(text, undo) {
     $('toast-text').textContent = text; undoFn = undo || null;
     $('toast-undo').hidden = !undo;
-    $('toast').hidden = false;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { $('toast').hidden = true; undoFn = null; }, 6000);
+    var t = $('toast');
+    clearTimeout(toastTimer); clearTimeout(toastGone);
+    t.style.transform = ''; t.style.opacity = '';
+    if (t.hidden) { t.classList.add('is-out'); t.hidden = false; void t.offsetWidth; } // start faded, so it fades in
+    t.classList.remove('is-out');
+    toastTimer = setTimeout(hideToast, TOAST_MS);
+  }
+  // side: -1 or 1 when it was pushed off to the left or the right; otherwise it fades where it is
+  function hideToast(side) {
+    var t = $('toast');
+    clearTimeout(toastTimer); clearTimeout(toastGone);
+    undoFn = null;
+    if (side === 1 || side === -1) { t.style.transform = 'translateX(' + side * 100 + '%)'; t.style.opacity = '0'; }
+    else t.classList.add('is-out');
+    toastGone = setTimeout(function () { t.hidden = true; t.classList.remove('is-out'); t.style.transform = ''; t.style.opacity = ''; }, TOAST_FADE + 20);
   }
 
   /* ---------- patterns view ---------- */
@@ -1814,9 +1862,33 @@ details > .nuts,details > .goals{margin-top:10px}
     });
 
     $('toast-undo').onclick = function () {
-      var f = undoFn; undoFn = null; $('toast').hidden = true; clearTimeout(toastTimer);
+      var f = undoFn; hideToast();
       if (f) f();
     };
+    // the message can be pushed off to either side; let go before halfway and it comes back
+    var tst = $('toast'), drag = null;
+    tst.addEventListener('pointerdown', function (e) {
+      if (e.target.closest('button')) return;
+      drag = { id: e.pointerId, x: e.clientX, dx: 0 };
+      try { tst.setPointerCapture(e.pointerId); } catch (err) { /* not capturable: moves over the message still count */ }
+      tst.classList.add('is-drag'); clearTimeout(toastTimer);
+    });
+    tst.addEventListener('pointermove', function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      drag.dx = e.clientX - drag.x;
+      tst.style.transform = 'translateX(' + drag.dx + 'px)';
+      tst.style.opacity = String(Math.max(0.25, 1 - Math.abs(drag.dx) / 260));
+    });
+    function dropToast(e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var dx = drag.dx; drag = null;
+      tst.classList.remove('is-drag');
+      if (Math.abs(dx) > 70) { hideToast(dx > 0 ? 1 : -1); return; }
+      tst.style.transform = ''; tst.style.opacity = '';
+      toastTimer = setTimeout(hideToast, TOAST_MS);
+    }
+    tst.addEventListener('pointerup', dropToast);
+    tst.addEventListener('pointercancel', dropToast);
 
     // heat strip: tap or drag across days, arrow keys when focused
     var plot = $('plot'), down = false;
@@ -1861,6 +1933,20 @@ details > .nuts,details > .goals{margin-top:10px}
     $('backup').onclick = downloadBackup;
     $('backup-now').onclick = downloadBackup;
     $('backup-later').onclick = function () { B.later = Date.now() + BACKUP_LATER * 864e5; saveBackupMeta(); renderBackup(); };
+    // Reset: asks once more, saying what goes, then removes everything the app keeps in this
+    // browser (journal, goals, saved meals, backup dates, Gemini key and model names) and starts afresh.
+    $('wipe').onclick = function () {
+      var n = Object.keys(S.days).filter(function (k) { return logged(S.days[k]); }).length;
+      $('wipe-text').textContent = 'Erase ' + (n ? (n === 1 ? 'the 1 logged day' : 'all ' + n + ' logged days') + ', ' : '')
+        + 'your goals, saved meals and the Gemini key from this device? This cannot be undone.'
+        + (n && changedSince(B.at) ? ' There are changes that are not in a backup.' : '');
+      $('wipe').hidden = true; $('wipe-confirm').hidden = false;
+    };
+    $('wipe-no').onclick = function () { $('wipe').hidden = false; $('wipe-confirm').hidden = true; };
+    $('wipe-yes').onclick = function () {
+      try { [STORE_KEY, BACKUP_KEY, SNAP_KEY, GEM_KEY].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) { /* storage blocked: nothing was kept anyway */ }
+      location.reload();
+    };
     $('restore').onclick = function () { $('restore-file').click(); };
     $('restore-here').onclick = function () { $('restore-file').click(); };
     $('restore-file').onchange = function () {
