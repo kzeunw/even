@@ -27,6 +27,7 @@ a{color:var(--accent)}
   --accent:#1c5cab; --on-accent:#ffffff; --over:#c0322f; --cell-empty:#e4e9f0;
   --bad:#c9463d; --mid:#9aa6b4; --good:#1c5cab; --bad-t:#ffffff; --mid-t:#121a26; --good-t:#ffffff;
   --s1:#a9cbf3; --s2:#78abeb; --s3:#3f88e0; --s4:#1c5cab; --s5:#0d366b;
+  --s1t:#0b2748; --s2t:#061a33; --s3t:#061a33; --s4t:#ffffff; --s5t:#ffffff;
   --font-display:"Bricolage Grotesque","Figtree",system-ui,sans-serif;
   --font-body:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 }
@@ -35,7 +36,7 @@ a{color:var(--accent)}
     --bg:#0e1217; --surface:#171c24; --ink:#e8ecf2; --muted:#98a3b2; --line:#2a323d;
     --accent:#6da7ec; --on-accent:#06162b; --over:#ef7b78; --cell-empty:#232a34;
     --bad:#e0736b; --mid:#566170; --good:#6da7ec; --bad-t:#2b0b08; --mid-t:#ffffff; --good-t:#06162b;
-    --s1:#173f73; --s2:#1f5aa5; --s3:#2a78d6; --s4:#6da7ec; --s5:#b7d3f6;
+    --s1:#173f73; --s2:#1f5aa5; --s3:#2a78d6; --s4:#6da7ec; --s5:#b7d3f6; --s1t:#ffffff; --s2t:#ffffff; --s3t:#ffffff; --s4t:#06162b; --s5t:#06162b;
     color-scheme:dark;
   }
 }
@@ -43,7 +44,7 @@ a{color:var(--accent)}
   --bg:#0e1217; --surface:#171c24; --ink:#e8ecf2; --muted:#98a3b2; --line:#2a323d;
   --accent:#6da7ec; --on-accent:#06162b; --over:#ef7b78; --cell-empty:#232a34;
   --bad:#e0736b; --mid:#566170; --good:#6da7ec; --bad-t:#2b0b08; --mid-t:#ffffff; --good-t:#06162b;
-  --s1:#173f73; --s2:#1f5aa5; --s3:#2a78d6; --s4:#6da7ec; --s5:#b7d3f6;
+  --s1:#173f73; --s2:#1f5aa5; --s3:#2a78d6; --s4:#6da7ec; --s5:#b7d3f6; --s1t:#ffffff; --s2t:#ffffff; --s3t:#ffffff; --s4t:#06162b; --s5t:#06162b;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -74,7 +75,24 @@ h1{font:700 22px/1.1 var(--font-display);letter-spacing:-.01em}
 .datenav > button{flex:none;width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-size:20px;line-height:1}
 .datenav > button:disabled{opacity:.35;cursor:default}
 .date{display:flex;flex-direction:column;align-items:center;min-width:0;text-align:center}
-.date-main{font:700 17px/1.2 var(--font-display)}
+.date-main{font:700 17px/1.2 var(--font-display);display:inline-flex;align-items:center;gap:7px;padding:6px 10px;margin:-6px -10px -2px;border-radius:9px}
+.date-main svg{flex:none;color:var(--muted)}
+.date-main[aria-expanded="true"] svg{color:var(--accent)}
+/* day picker: a month at a time, each day in the colour of its score */
+.cal-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cal-head b{font:700 15px/1.2 var(--font-display)}
+.cal-head button{width:36px;height:36px;border-radius:8px;border:1px solid var(--line);font-size:18px;line-height:1}
+.cal-head button:disabled{opacity:.35;cursor:default}
+.cal-week,.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal-week span{text-align:center;font-size:11px;color:var(--muted)}
+.cal-day{height:40px;min-width:0;border-radius:9px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.cal-day:disabled{color:var(--muted);opacity:.4;cursor:default}
+.cal-day[data-s="0"]{background:var(--cell-empty)}
+.cal-day[data-s="1"]{background:var(--s1);color:var(--s1t)}.cal-day[data-s="2"]{background:var(--s2);color:var(--s2t)}
+.cal-day[data-s="3"]{background:var(--s3);color:var(--s3t)}.cal-day[data-s="4"]{background:var(--s4);color:var(--s4t)}
+.cal-day[data-s="5"]{background:var(--s5);color:var(--s5t)}
+.cal-day.is-today{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px}
+.cal-day[aria-current="date"]{outline:2px solid var(--ink);outline-offset:1px}
 .date-sub{font-size:12px;color:var(--muted)}
 .date-sub button{color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:2px;padding:8px 4px;margin:-8px -4px}
 
@@ -88,11 +106,12 @@ h2 small{font:400 12px/1.2 var(--font-body);letter-spacing:0;text-transform:none
 .row{display:grid;grid-template-columns:68px 1fr;column-gap:10px;align-items:start}
 .row + .row{border-top:1px solid var(--line);padding-top:12px}
 .row-name{font-weight:600;line-height:44px}
-.rate .row-name{line-height:60px}
-.scale{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.scale button{height:60px;border-radius:12px;background:var(--bg);border:1px solid var(--line);color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:600;line-height:1;transition:background-color .15s,color .15s}
-.scale button svg{width:27px;height:27px}
-.scale button[aria-checked="true"]{border-color:transparent;font-weight:700}
+/* one track with three segments: arrow down, level line, arrow up */
+.rate .row-name{line-height:46px}
+.scale{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:3px;background:var(--bg);border:1px solid var(--line);border-radius:12px}
+.scale button{height:38px;min-width:0;border-radius:9px;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:5px;font-size:13px;font-weight:600;line-height:1;transition:background-color .15s,color .15s}
+.scale button svg{width:15px;height:15px;flex:none}
+.scale button[aria-checked="true"]{font-weight:700}
 .scale button[data-v="1"][aria-checked="true"]{background:var(--bad);color:var(--bad-t)}
 .scale button[data-v="2"][aria-checked="true"]{background:var(--mid);color:var(--mid-t)}
 .scale button[data-v="3"][aria-checked="true"]{background:var(--good);color:var(--good-t)}
@@ -154,7 +173,8 @@ summary{cursor:pointer;font-weight:600;font-size:13.5px;min-height:28px;display:
 summary::-webkit-details-marker{display:none}
 summary::after{content:"+";font-size:18px;color:var(--muted);font-weight:400}
 details[open] > summary::after{content:"\2212"}
-details > .nuts{margin-top:10px}
+details > .nuts,details > .goals{margin-top:10px}
+.goals > details{margin-top:6px}
 .prefs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .prefs label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);min-width:0}
 .prefs select,.prefs input{font-size:16px;height:44px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-width:0;width:100%}
@@ -250,11 +270,28 @@ details > .nuts{margin-top:10px}
       <div class="datenav">
         <button type="button" id="prev-day" aria-label="Previous day">&#8249;</button>
         <div class="date">
-          <span class="date-main" id="date-main"></span>
+          <button type="button" class="date-main" id="date-btn" aria-expanded="false" aria-controls="cal">
+            <span id="date-main"></span>
+            <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M2.8 4.2h10.4v9H2.8zM2.8 7h10.4M5.5 2.4v3M10.5 2.4v3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
           <span class="date-sub" id="date-sub"></span>
         </div>
         <button type="button" id="next-day" aria-label="Next day">&#8250;</button>
       </div>
+
+      <section class="panel" id="cal" aria-label="Pick a day" hidden>
+        <div class="cal-head">
+          <button type="button" id="cal-prev" aria-label="Previous month">&#8249;</button>
+          <b id="cal-title" aria-live="polite"></b>
+          <button type="button" id="cal-next" aria-label="Next month">&#8250;</button>
+        </div>
+        <div class="cal-week" id="cal-week" aria-hidden="true"></div>
+        <div class="cal-grid" id="cal-grid"></div>
+        <div class="legend" aria-hidden="true">
+          <span>score 1 <i style="background:var(--s1)"></i><i style="background:var(--s2)"></i><i style="background:var(--s3)"></i><i style="background:var(--s4)"></i><i style="background:var(--s5)"></i> 5</span>
+          <span><i style="background:var(--cell-empty)"></i> no score</span>
+        </div>
+      </section>
 
       <section class="panel" id="ratings" aria-label="Daily ratings"></section>
 
@@ -389,13 +426,10 @@ details > .nuts{margin-top:10px}
   ];
   var TOP = 3;
   var LEVELS = ['', 'Bad', 'Normal', 'Good']; // what a rating of 1, 2 and 3 is called
-  // The face on each rating button: the same head and eyes, with the mouth turned down, flat or up.
-  var MOUTHS = ['', 'M8 16.4c1.1-1.5 2.4-2.2 4-2.2s2.9.7 4 2.2', 'M8.2 15.2h7.6', 'M8 14.2c1.1 1.5 2.4 2.2 4 2.2s2.9-.7 4-2.2'];
-  function face(v) {
-    return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">'
-      + '<circle cx="12" cy="12" r="9.6"/>'
-      + '<circle cx="8.7" cy="9.8" r="1.15" fill="currentColor" stroke="none"/><circle cx="15.3" cy="9.8" r="1.15" fill="currentColor" stroke="none"/>'
-      + '<path d="' + MOUTHS[v] + '"/></svg>';
+  // The mark on each rating button: an arrow down, a level line, an arrow up.
+  var MARKS = ['', 'M4 6l4 4 4-4', 'M4 8h8', 'M4 10l4-4 4 4'];
+  function mark(v) {
+    return '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + MARKS[v] + '"/></svg>';
   }
   // Things done that day. Any number of them can be picked; a day keeps the keys of the ones
   // done in "acts". hi and lo are how each reads in a sentence about what moves together.
@@ -444,8 +478,8 @@ details > .nuts{margin-top:10px}
     { k: 'selenium', n: 'Selenium', u: 'µg', g: 'min' }
   ];
   // The daily goals the app starts from: the FDA Daily Values, the one figure per nutrient printed
-  // on US food labels. Energy and macros can be replaced by the person's own in Settings; the rest
-  // are fixed. All are amounts to eat or drink: the vitamin D figure assumes little sun.
+  // on US food labels. Any of them can be replaced by the person's own in Settings. All are
+  // amounts to eat or drink: the vitamin D figure assumes little sun.
   var BASE = { kcal: 2000, protein: 50, fiber: 28, vitA: 900, vitC: 90, vitD: 20, vitE: 15, vitK: 120, b1: 1.2, b2: 1.3, b3: 16, b6: 1.7, folate: 400, b12: 2.4, calcium: 1300, iron: 18, magnesium: 420, zinc: 11, potassium: 4700, phosphorus: 1250, selenium: 55 };
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   // Where the journal is kept in this browser. Versions before the app was named Even kept it
@@ -531,13 +565,13 @@ details > .nuts{margin-top:10px}
       S.days[k].meals.forEach(function (m) { (m.items || []).forEach(function (i) { delete i.n; }); });
     });
   }
-  // One shape for settings: goals holds only the daily goals the person set themselves, which
-  // can be energy and the macros, keyed like NUTS. presets are the saved meals; each gains items
-  // and n (its nutrient estimate) the first time it is logged.
+  // One shape for settings: goals holds only the daily goals the person set themselves, keyed
+  // like NUTS. presets are the saved meals; each gains items and n (its nutrient estimate) the
+  // first time it is logged.
   function normSettings(r) {
     var goals = {}, src = r && r.goals, presets = [];
     if (src && typeof src === 'object') {
-      NUTS.forEach(function (n) { var v = +src[n.k]; if (n.g === 'main' && v > 0 && isFinite(v)) goals[n.k] = v; });
+      NUTS.forEach(function (n) { var v = +src[n.k]; if (v > 0 && isFinite(v)) goals[n.k] = v; });
     }
     if (r && Array.isArray(r.presets)) r.presets.slice(0, MAX_PRESETS).forEach(function (p) {
       if (!p || typeof p.text !== 'string' || !p.text.trim()) return;
@@ -729,7 +763,7 @@ details > .nuts{margin-top:10px}
         b.type = 'button'; b.id = 'rate-' + r.k + '-' + v;
         b.setAttribute('role', 'radio'); b.dataset.k = r.k; b.dataset.v = v;
         b.setAttribute('aria-label', r.name + ': ' + LEVELS[v].toLowerCase());
-        b.innerHTML = face(v);
+        b.innerHTML = mark(v);
         b.appendChild(el('span', '', LEVELS[v]));
         scale.appendChild(b);
       }
@@ -758,11 +792,41 @@ details > .nuts{margin-top:10px}
         if (on.length) d.acts = on; else delete d.acts;
       } else if (b.dataset.k) {
         var v = +b.dataset.v, k = b.dataset.k;
-        if (rating(d, k) === v) delete d[k]; else d[k] = v; // a second tap on the same face takes the rating away
+        if (rating(d, k) === v) delete d[k]; else d[k] = v; // a second tap on the same button takes the rating away
       } else return;
-      touch(S.date); renderRatings();
+      touch(S.date); renderRatings(); renderCal();
     });
   }
+  // The day picker under the date: one month, Monday first. A day with a score is drawn in that
+  // score's colour, a day with only food logged in grey, and days still to come cannot be picked.
+  var cal = { open: false, ym: '' };
+  function addMonths(ym, n) { var d = parse(ym + '-01'); d.setMonth(d.getMonth() + n); return fmtDate(d).slice(0, 7); }
+  function renderCal() {
+    $('cal').hidden = !cal.open;
+    $('date-btn').setAttribute('aria-expanded', cal.open ? 'true' : 'false');
+    if (!cal.open) return;
+    var t = today(), first = cal.ym + '-01', grid = $('cal-grid');
+    // back as far as the first day on record, or the day being shown when that is earlier still
+    var oldest = Object.keys(S.days).filter(function (k) { return DATE_RE.test(k) && logged(S.days[k]); }).sort()[0] || t;
+    if (S.date < oldest) oldest = S.date;
+    $('cal-title').textContent = parse(first).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    $('cal-prev').disabled = cal.ym <= oldest.slice(0, 7);
+    $('cal-next').disabled = cal.ym >= t.slice(0, 7);
+    grid.textContent = '';
+    for (var i = (parse(first).getDay() + 6) % 7; i > 0; i--) grid.appendChild(el('span'));
+    for (var d = first; d.slice(0, 7) === cal.ym; d = addDays(d, 1)) {
+      var b = el('button', 'cal-day', String(+d.slice(8))), rec = S.days[d], sc = dayScore(rec);
+      b.type = 'button'; b.dataset.date = d;
+      if (d > t) b.disabled = true;
+      else if (sc != null) b.dataset.s = scoreLevel(sc);
+      else if (logged(rec)) b.dataset.s = '0';
+      if (d === t) b.className += ' is-today';
+      if (d === S.date) b.setAttribute('aria-current', 'date');
+      b.setAttribute('aria-label', dayLabel(d) + (sc != null ? ', score ' + fmtScore(sc) + ' of ' + SCORE_MAX : logged(rec) ? ', no score' : ', no entry'));
+      grid.appendChild(b);
+    }
+  }
+  function goTo(date) { S.date = date; cal.ym = date.slice(0, 7); renderLog(); }
   function renderDate() {
     var t = today(), diff = daysBetween(S.date, t);
     $('date-main').textContent = parse(S.date).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
@@ -771,7 +835,7 @@ details > .nuts{margin-top:10px}
     else {
       sub.appendChild(document.createTextNode((diff === 1 ? 'Yesterday' : diff + ' days ago') + ' · '));
       var back = el('button', '', 'back to today'); back.type = 'button'; back.id = 'go-today';
-      back.onclick = function () { S.date = today(); renderLog(); };
+      back.onclick = function () { goTo(today()); };
       sub.appendChild(back);
     }
     $('next-day').disabled = diff <= 0;
@@ -972,19 +1036,31 @@ details > .nuts{margin-top:10px}
     det.appendChild(inner);
     root.appendChild(det);
   }
-  // Daily goals editor: one number box each for energy and the macros. An empty box means the
-  // built-in goal, which shows in it in grey.
+  // Daily goals editor: one number box per nutrient, laid out like the day's totals on the Log
+  // tab, with the vitamins and minerals folded away. An empty box means the built-in goal, which
+  // shows in it in grey.
   function buildGoals() {
     var root = $('goals-list');
-    NUTS.filter(function (n) { return n.g === 'main'; }).forEach(function (n) {
-      var row = el('label', 'goal'); row.htmlFor = 'goal-' + n.k;
-      row.appendChild(el('span', '', n.n));
-      var box = el('input'); box.id = 'goal-' + n.k; box.type = 'number'; box.min = '0'; box.step = 'any';
-      box.setAttribute('inputmode', 'decimal'); box.dataset.goal = n.k;
-      row.appendChild(box);
-      row.appendChild(el('span', 'goal-unit', n.u));
-      root.appendChild(row);
-    });
+    function rows(into, groups) {
+      NUTS.filter(function (n) { return groups.indexOf(n.g) >= 0; }).forEach(function (n) {
+        var row = el('label', 'goal'); row.htmlFor = 'goal-' + n.k;
+        row.appendChild(el('span', '', n.n));
+        var box = el('input'); box.id = 'goal-' + n.k; box.type = 'number'; box.min = '0'; box.step = 'any';
+        box.setAttribute('inputmode', 'decimal'); box.dataset.goal = n.k;
+        row.appendChild(box);
+        row.appendChild(el('span', 'goal-unit', n.u));
+        into.appendChild(row);
+      });
+    }
+    rows(root, ['main']);
+    root.appendChild(el('div', 'subhead', 'Stay under'));
+    rows(root, ['limit']);
+    var det = el('details'); det.id = 'goals-micros';
+    det.appendChild(el('summary', '', 'Vitamins and minerals'));
+    var inner = el('div', 'goals');
+    rows(inner, ['vit', 'min']);
+    det.appendChild(inner);
+    root.appendChild(det);
     root.addEventListener('change', function (e) {
       var k = e.target.dataset && e.target.dataset.goal; if (!k) return;
       var raw = e.target.value.trim(), v = raw === '' ? 0 : +raw;
@@ -1035,7 +1111,7 @@ details > .nuts{margin-top:10px}
   }
   function renderLog() {
     if (editing && editing.date !== S.date) { editing = null; $('food-text').value = ''; } // an edit does not follow to another day
-    renderEdit(); renderDate(); renderRatings(); renderMeals(); renderNutrients(); renderBackup();
+    renderEdit(); renderDate(); renderCal(); renderRatings(); renderMeals(); renderNutrients(); renderBackup();
     autoSplit();
   }
 
@@ -1421,16 +1497,17 @@ details > .nuts{margin-top:10px}
     if (d.getFullYear() !== new Date().getFullYear()) o.year = 'numeric';
     return d.toLocaleDateString(undefined, o);
   }
-  // A day's score: a point for each rating that is good, none for normal, a point off for bad,
-  // and half a point for each activity done. So it runs from -3 to SCORE_MAX, which is 5. A day
+  // A day's score: a point for each rating that is good, half a point for normal, none for bad,
+  // and half a point for each activity done. So it runs from 0 to SCORE_MAX, which is 5. A day
   // with no rating and no activity has no score.
+  function ratingPoints(v) { return (v - 1) / 2; }
   var SCORE_MAX = RATINGS.length + ACTS.length * ACT_POINTS;
   function dayScore(d) {
     if (!d) return null;
     var sum = 0, any = false;
     RATINGS.forEach(function (r) {
       var v = rating(d, r.k);
-      if (v != null) { sum += v - 2; any = true; }
+      if (v != null) { sum += ratingPoints(v); any = true; }
     });
     var done = ACTS.filter(function (a) { return did(d, a.k); }).length;
     return any || done ? sum + ACT_POINTS * done : null;
@@ -1446,11 +1523,7 @@ details > .nuts{margin-top:10px}
     });
     return best;
   }
-  function fmtScore(v) {
-    var r = Math.round(v * 10) / 10;
-    return (r < 0 ? '−' : '') + Math.abs(r).toFixed(1).replace(/\.0$/, '');
-  }
-  function signed(n) { return n > 0 ? '+' + n : n < 0 ? '−' + -n : '0'; }
+  function fmtScore(v) { return v.toFixed(1).replace(/\.0$/, ''); }
   // Which vitamins and minerals keep falling short, and which stay-under nutrients keep going over.
   // Today is left out because it is not over, and so is a day with under half the calorie goal
   // logged: most likely only part of its food was written down, which would make everything look short.
@@ -1578,7 +1651,7 @@ details > .nuts{margin-top:10px}
         var a, b, step = 0.3;
         if (k === 'score') { a = cur; b = prev; cell.textContent = a == null ? '–' : fmtScore(a); }
         else if (k === 'kna') { a = knaMean(days, k, week); b = knaMean(days, k, before); cell.textContent = a == null ? '–' : a.toFixed(1); }
-        else { a = points(days, k, week); b = points(days, k, before); step = 2; cell.textContent = a == null ? '–' : signed(a); }
+        else { a = points(days, k, week); b = points(days, k, before); step = 1; cell.textContent = a == null ? '–' : fmtScore(a); }
         if (a != null && b != null && Math.abs(a - b) >= step) cell.appendChild(el('span', '', a > b ? ' ↑' : ' ↓'));
       }
       avgs.appendChild(cell);
@@ -1619,10 +1692,10 @@ details > .nuts{margin-top:10px}
     var realCount = Object.keys(S.days).filter(function (d) { return logged(S.days[d]); }).length;
     $('example-on').hidden = S.example || realCount >= 7;
   }
-  // what one rating added to and took off the score over the given dates: good days minus bad days
+  // the points one rating added to the score over the given dates
   function points(days, k, dates) {
     var s = 0, n = 0;
-    dates.forEach(function (d) { var v = val(days, k, d); if (v != null) { s += v - 2; n++; } });
+    dates.forEach(function (d) { var v = val(days, k, d); if (v != null) { s += ratingPoints(v); n++; } });
     return n ? s : null;
   }
   function renderSelection() {
@@ -1661,8 +1734,18 @@ details > .nuts{margin-top:10px}
     $('tab-log').onclick = function () { setTab('log'); };
     $('tab-patterns').onclick = function () { setTab('patterns'); };
     $('tab-settings').onclick = function () { setTab('settings'); };
-    $('prev-day').onclick = function () { S.date = addDays(S.date, -1); renderLog(); };
-    $('next-day').onclick = function () { if (S.date < today()) { S.date = addDays(S.date, 1); renderLog(); } };
+    $('prev-day').onclick = function () { goTo(addDays(S.date, -1)); };
+    $('next-day').onclick = function () { if (S.date < today()) goTo(addDays(S.date, 1)); };
+
+    // day picker: the date opens and closes it; picking a day goes there and closes it
+    for (var wd = 0; wd < 7; wd++) $('cal-week').appendChild(el('span', '', new Date(2024, 0, 1 + wd).toLocaleDateString(undefined, { weekday: 'narrow' }))); // 1 January 2024 was a Monday
+    $('date-btn').onclick = function () { cal.open = !cal.open; cal.ym = S.date.slice(0, 7); renderCal(); };
+    $('cal-prev').onclick = function () { cal.ym = addMonths(cal.ym, -1); renderCal(); };
+    $('cal-next').onclick = function () { cal.ym = addMonths(cal.ym, 1); renderCal(); };
+    $('cal-grid').addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-date]'); if (!b || b.disabled) return;
+      cal.open = false; goTo(b.dataset.date);
+    });
 
     $('food-form').addEventListener('submit', function (e) {
       e.preventDefault();
