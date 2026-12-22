@@ -75,7 +75,7 @@ h1{font:700 22px/1.1 var(--font-display);letter-spacing:-.01em}
 .datenav > button{flex:none;width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-size:20px;line-height:1}
 .datenav > button:disabled{opacity:.35;cursor:default}
 .date{display:flex;flex-direction:column;align-items:center;min-width:0;text-align:center}
-.date-main{font:700 17px/1.2 var(--font-display);display:inline-flex;align-items:center;gap:7px;padding:6px 10px;margin:-6px -10px -2px;border-radius:9px}
+.date-main{font:700 clamp(15px,4.6vw,17px)/1.2 var(--font-display);white-space:nowrap;display:inline-flex;align-items:center;gap:7px;padding:6px 10px;margin:-6px -10px -2px;border-radius:9px}
 .date-main svg{flex:none;color:var(--muted)}
 .date-main[aria-expanded="true"] svg{color:var(--accent)}
 /* day picker: a month at a time, each day in the colour of its score */
@@ -93,7 +93,7 @@ h1{font:700 22px/1.1 var(--font-display);letter-spacing:-.01em}
 .cal-day[data-s="5"]{background:var(--s5);color:var(--s5t)}
 .cal-day.is-today{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px}
 .cal-day[aria-current="date"]{outline:2px solid var(--ink);outline-offset:1px}
-.date-sub{font-size:12px;color:var(--muted)}
+.date-sub{font-size:12px;color:var(--muted);white-space:nowrap}
 .date-sub button{color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:2px;padding:8px 4px;margin:-8px -4px}
 
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:12px;min-width:0}
@@ -829,7 +829,8 @@ details > .nuts,details > .goals{margin-top:10px}
   function goTo(date) { S.date = date; cal.ym = date.slice(0, 7); renderLog(); }
   function renderDate() {
     var t = today(), diff = daysBetween(S.date, t);
-    $('date-main').textContent = parse(S.date).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+    // short month, and never wrapped, so the line is the same height whatever the day is
+    $('date-main').textContent = parse(S.date).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
     var sub = $('date-sub'); sub.textContent = '';
     if (diff === 0) sub.textContent = 'Today';
     else {
@@ -1874,7 +1875,7 @@ details > .nuts,details > .goals{margin-top:10px}
       rd.onload = function () {
         // The whole file is checked before anything is taken from it: every day is rebuilt from
         // the fields the app knows (cleanDay), and days it cannot make sense of are left out.
-        var data = null, got = {}, n = 0, bad = 0, meals = false;
+        var data = null, got = {}, n = 0, kept = 0, bad = 0, meals = false;
         try { data = JSON.parse(rd.result); } catch (e) { /* not JSON */ }
         if (!data || typeof data !== 'object' || !data.days || typeof data.days !== 'object' || Array.isArray(data.days)) {
           say('That file is not an Even backup.'); return;
@@ -1887,6 +1888,7 @@ details > .nuts,details > .goals{margin-top:10px}
         Object.keys(got).forEach(function (k) {
           var l = S.days[k];
           if (!l || got[k].t > (l.t || 0)) { S.days[k] = got[k]; n++; if (got[k].meals.length) meals = true; }
+          else kept++;
         });
         // Goals and saved meals come along when the backup's are the newer ones,
         // and always when none have been set on this device, whatever the dates say.
@@ -1905,7 +1907,8 @@ details > .nuts,details > .goals{margin-top:10px}
         // latest backup and no reminder to make one follows straight after.
         if (wasEmpty && n) { B.at = Date.now(); B.later = 0; saveBackupMeta(); }
         trimOld(); staleSnap(); saveLocal(); renderAll(); renderBackup();
-        say(n + (n === 1 ? ' day' : ' days') + ' restored.' + (wasEmpty ? '' : ' Newer entries already on this device were kept.')
+        say(n + (n === 1 ? ' day' : ' days') + ' restored.'
+          + (kept ? ' ' + kept + (kept === 1 ? ' day was' : ' days were') + ' left as on this device, where the entry is as new or newer.' : '')
           + (bad ? ' ' + bad + (bad === 1 ? ' entry in the file was unreadable and was skipped.' : ' entries in the file were unreadable and were skipped.') : '')
           + (meals && !G.key ? ' The Gemini API key is never part of a backup: add it in Settings to get estimates for new entries.' : ''));
       };
