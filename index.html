@@ -103,15 +103,18 @@ h2 small{font:400 12px/1.2 var(--font-body);letter-spacing:0;text-transform:none
 .hint button{color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:2px;padding:8px 4px;margin:-8px -4px}
 
 /* ratings */
-.row{display:grid;grid-template-columns:68px 1fr;column-gap:10px;align-items:start}
+.row{display:grid;grid-template-columns:62px 1fr;column-gap:10px;align-items:start}
 .row + .row{border-top:1px solid var(--line);padding-top:12px}
 .row-name{font-weight:600;line-height:44px}
 /* one track with three segments: arrow down, level line, arrow up */
 .rate .row-name{line-height:46px}
-.scale{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:3px;background:var(--bg);border:1px solid var(--line);border-radius:12px}
-.scale button{height:38px;min-width:0;border-radius:9px;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:5px;font-size:13px;font-weight:600;line-height:1;transition:background-color .15s,color .15s}
-.scale button svg{width:15px;height:15px;flex:none}
-.scale button[aria-checked="true"]{font-weight:700}
+/* Each segment is as wide as its own mark and word plus an equal share of the spare room, so the
+   space left and right of the content is the same in all three. The mark is drawn edge to edge
+   in its box, and the weight stays the same when a segment is picked, so nothing shifts. */
+.scale{display:flex;gap:3px;padding:3px;background:var(--bg);border:1px solid var(--line);border-radius:12px}
+.scale button{flex:1 1 auto;height:38px;min-width:0;border-radius:9px;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:5px;font-size:13px;font-weight:600;line-height:1;transition:background-color .15s,color .15s}
+.scale button svg{width:10px;height:10px;flex:none}
+@media (max-width:350px){.scale button{font-size:12px;gap:4px}}
 .scale button[data-v="1"][aria-checked="true"]{background:var(--bad);color:var(--bad-t)}
 .scale button[data-v="2"][aria-checked="true"]{background:var(--mid);color:var(--mid-t)}
 .scale button[data-v="3"][aria-checked="true"]{background:var(--good);color:var(--good-t)}
@@ -228,7 +231,6 @@ details > .nuts,details > .goals{margin-top:10px}
 .link-meta{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
 .link-meta b{color:var(--ink);font-weight:600}
 .export{width:100%;min-height:120px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:9px;background:var(--bg);padding:8px}
-.foot{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 
 .toast{position:fixed;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:428px;margin-inline:auto;background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 10px 10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:500;z-index:20;touch-action:pan-y;user-select:none;-webkit-user-select:none;transition:opacity .25s ease,transform .25s ease}
 /* it fades in and out, and can be pushed off to either side */
@@ -302,7 +304,7 @@ details > .nuts,details > .goals{margin-top:10px}
       <section class="panel" id="ratings" aria-label="Daily ratings"></section>
 
       <section class="panel" aria-labelledby="food-h">
-        <h2 id="food-h">Food log <small>optional</small></h2>
+        <h2 id="food-h">Food log</h2>
         <form class="food-form" id="food-form">
           <textarea id="food-text" rows="2" aria-label="What you ate" placeholder="2 eggs, toast with butter, coffee with milk"></textarea>
           <button class="btn" type="submit" id="food-add">Add</button>
@@ -315,11 +317,6 @@ details > .nuts,details > .goals{margin-top:10px}
     </div>
 
     <div class="view" id="view-patterns" role="tabpanel" aria-labelledby="tab-patterns" hidden>
-      <div class="banner" id="example-banner" hidden>
-        <span>Example data, not yours</span>
-        <button type="button" class="btn-quiet" id="example-off">Hide example</button>
-      </div>
-
       <section class="panel" aria-labelledby="stats-h">
         <h2 id="stats-h">Highlights</h2>
         <dl class="stats" id="stats"></dl>
@@ -361,10 +358,6 @@ details > .nuts,details > .goals{margin-top:10px}
         <div class="links" id="links"></div>
         <p class="hint" id="links-note"></p>
       </section>
-
-      <div class="foot">
-        <button type="button" class="btn-quiet" id="example-on" hidden>Show an example with sample data</button>
-      </div>
     </div>
 
     <div class="view" id="view-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
@@ -442,7 +435,7 @@ details > .nuts,details > .goals{margin-top:10px}
   // The mark on each rating button: an arrow down, a level line, an arrow up.
   var MARKS = ['', 'M4 6l4 4 4-4', 'M4 8h8', 'M4 10l4-4 4 4'];
   function mark(v) {
-    return '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + MARKS[v] + '"/></svg>';
+    return '<svg viewBox="3 3 10 10" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + MARKS[v] + '"/></svg>';
   }
   // Things done that day. Any number of them can be picked; a day keeps the keys of the ones
   // done in "acts". hi and lo are how each reads in a sentence about what moves together.
@@ -456,7 +449,7 @@ details > .nuts,details > .goals{margin-top:10px}
   // What the patterns view compares: the three ratings, kna (potassium to sodium ratio from the
   // food log), then each activity.
   var KEYS = ['diet', 'sleep', 'mood', 'kna'];
-  var NAMES = { score: 'Score', diet: 'Diet', sleep: 'Sleep', mood: 'Mood', kna: 'K : Na' };
+  var NAMES = { score: 'Score', diet: 'Diet', sleep: 'Sleep', mood: 'Mood' };
   var BINARY = {};
   ACTS.forEach(function (a) { KEYS.push(a.k); NAMES[a.k] = a.short; BINARY[a.k] = 1; });
   var KNA_TARGET = 2.5;
@@ -511,8 +504,7 @@ details > .nuts,details > .goals{margin-top:10px}
     settings: normSettings({}),
     date: today(),
     tab: 'log',
-    sel: DAYS_SHOWN - 1,
-    example: false
+    sel: DAYS_SHOWN - 1
   };
   var saveOk = true, saveWarned = false; // whether the last write to this device's storage went through
   var busy = {};      // meal id -> true while Claude is analysing
@@ -521,7 +513,7 @@ details > .nuts,details > .goals{margin-top:10px}
   var srcOpen = {};   // nutrient key -> true while its sources are shown
   var editing = null; // { date, id } of the entry being rewritten in the text box; it is left out of the list and the totals meanwhile
   var splitTried = {}, splitting = false; // see autoSplit
-  var toastTimer = 0, toastGone = 0, undoFn = null, exampleDays = null;
+  var toastTimer = 0, toastGone = 0, undoFn = null;
   var TOAST_MS = 3500, TOAST_FADE = 250; // how long a message stays up, and how long it takes to fade
 
   /* ---------- small helpers ---------- */
@@ -1433,48 +1425,12 @@ details > .nuts,details > .goals{margin-top:10px}
   }
 
   /* ---------- patterns view ---------- */
-  function makeExample() {
-    var seed = 7, out = {}, t = today();
-    function rnd() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
-    function clamp(v) { return Math.max(1, Math.min(TOP, Math.round(v))); }
-    // nutrients sit near their goals, a few of them well under or over so the nutrient lists have something to show
-    var goal = targets(), LEAN = { vitD: 0.35, vitE: 0.55, magnesium: 0.62, calcium: 0.68, satfat: 1.2, sugar: 0.85 };
-    function food(i, ratio) {
-      var n = {};
-      NUTS.forEach(function (x, j) { n[x.k] = Math.round(goal[x.k] * (LEAN[x.k] || 1.05) * (0.8 + ((i * 31 + j * 17) % 10) * 0.045)); });
-      n.sodium = 2300; n.potassium = Math.round(2300 * ratio);
-      return n;
-    }
-    for (var i = 41; i >= 0; i--) {
-      if (rnd() < 0.08 && i > 0) continue;
-      var sleep = clamp(0.9 + rnd() * 2.6), diet = clamp(0.9 + rnd() * 2.5);
-      var odds = { workout: 0.4, cardio: 0.3, piano: 0.6, reading: 0.5 };
-      var acts = ACTS.map(function (a) { return a.k; }).filter(function (k) { return rnd() < odds[k]; });
-      var rec0 = { acts: acts }, moved = did(rec0, 'workout') || did(rec0, 'cardio');
-      var ratio = Math.max(0.3, 0.3 + diet * 0.8 + (rnd() - 0.5) * 2);
-      var rec = out[addDays(t, -i)] = {
-        sleep: sleep, diet: diet,
-        mood: clamp(0.5 + sleep * 0.5 + (did(rec0, 'piano') ? 0.4 : 0) + (moved ? 0.4 : 0) + (rnd() - 0.5) * 1.2),
-        meals: [{ id: 'x' + i, at: 0, text: '', items: [], n: food(i, ratio) }]
-      };
-      if (acts.length) rec.acts = acts;
-    }
-    return out;
-  }
-  function source() { return S.example ? (exampleDays || (exampleDays = makeExample())) : S.days; }
   function val(days, key, date) {
     var d = days[date]; if (!logged(d)) return null;
     if (BINARY[key]) return did(d, key) ? 1 : 0;
     // capped so one near-zero-sodium day cannot dominate a correlation
     if (key === 'kna') { var r = kna(d); return r == null ? null : Math.min(r, KNA_TARGET * 2); }
     return rating(d, key);
-  }
-  function knaLevel(r) { return r >= KNA_TARGET ? TOP : 1 + Math.floor(r / KNA_TARGET * (TOP - 1)); }
-  // weekly ratio = total potassium over total sodium, steadier than averaging daily ratios
-  function knaMean(days, k, dates) {
-    var p = 0, s = 0;
-    dates.forEach(function (d) { var t = totals(days[d]); if (t) { p += t.potassium; s += t.sodium; } });
-    return s > 0 ? p / s : null;
   }
   function countOn(days, k, dates) {
     return dates.filter(function (d) { return val(days, k, d) === 1; }).length;
@@ -1653,8 +1609,7 @@ details > .nuts,details > .goals{margin-top:10px}
   }
 
   function renderPatterns() {
-    var days = source(), dates = windowDates();
-    $('example-banner').hidden = !S.example;
+    var days = S.days, dates = windowDates();
 
     // highlights
     var st = $('stats'); st.textContent = '';
@@ -1674,13 +1629,13 @@ details > .nuts,details > .goals{margin-top:10px}
     });
 
     // Heat strip: one row per parameter, one column per day. The score row is drawn in the five
-    // score colours; a rating, and the K : Na ratio, in the bad, normal and good ones.
-    // The figure at the end of a row is for the last 7 days: the average score, a rating's points
-    // added up, the ratio, or how many times an activity was done. An arrow compares it with the
-    // 7 days before.
+    // score colours; a rating in the bad, normal and good ones. The potassium to sodium ratio
+    // has no row here. The figure at the end of a row is for the last 7 days: the average score,
+    // a rating's points added up, or how many times an activity was done. An arrow compares it
+    // with the 7 days before.
     var labels = $('strip-labels'), plot = $('plot'), avgs = $('strip-avgs'), before = dates.slice(-14, -7);
     labels.textContent = ''; plot.textContent = ''; avgs.textContent = '';
-    ['score'].concat(KEYS).forEach(function (k) {
+    ['score'].concat(KEYS).filter(function (k) { return k !== 'kna'; }).forEach(function (k) {
       labels.appendChild(el('div', '', NAMES[k]));
       var row = el('div', 'cells');
       dates.forEach(function (d) {
@@ -1689,7 +1644,7 @@ details > .nuts,details > .goals{margin-top:10px}
         else {
           var v = val(days, k, d);
           if (BINARY[k]) { if (v === 1) c.dataset.v = 'on'; }
-          else if (v != null) c.dataset.r = k === 'kna' ? knaLevel(v) : v;
+          else if (v != null) c.dataset.r = v;
         }
         row.appendChild(c);
       });
@@ -1699,7 +1654,6 @@ details > .nuts,details > .goals{margin-top:10px}
       else {
         var a, b, step = 0.3;
         if (k === 'score') { a = cur; b = prev; cell.textContent = a == null ? '–' : fmtScore(a); }
-        else if (k === 'kna') { a = knaMean(days, k, week); b = knaMean(days, k, before); cell.textContent = a == null ? '–' : a.toFixed(1); }
         else { a = points(days, k, week); b = points(days, k, before); step = 1; cell.textContent = a == null ? '–' : fmtScore(a); }
         if (a != null && b != null && Math.abs(a - b) >= step) cell.appendChild(el('span', '', a > b ? ' ↑' : ' ↓'));
       }
@@ -1712,8 +1666,8 @@ details > .nuts,details > .goals{margin-top:10px}
     axis.appendChild(el('span', '', shortDate(dates[DAYS_SHOWN / 2 - 1])));
     axis.appendChild(el('span', '', 'Today'));
     renderSelection();
-    // the two sections below change once a day; the example is always worked out fresh
-    var once = S.example ? buildSnap(days, today()) : daily();
+    // the two sections below change once a day
+    var once = daily();
     renderGaps(once.gaps);
 
     // links
@@ -1738,8 +1692,6 @@ details > .nuts,details > .goals{margin-top:10px}
         });
       });
     }
-    var realCount = Object.keys(S.days).filter(function (d) { return logged(S.days[d]); }).length;
-    $('example-on').hidden = S.example || realCount >= 7;
   }
   // the points one rating added to the score over the given dates
   function points(days, k, dates) {
@@ -1748,22 +1700,20 @@ details > .nuts,details > .goals{margin-top:10px}
     return n ? s : null;
   }
   function renderSelection() {
-    var days = source(), dates = windowDates(), d = dates[S.sel], sel = $('sel');
+    var days = S.days, dates = windowDates(), d = dates[S.sel], sel = $('sel');
     if (sel) sel.style.setProperty('--i', S.sel);
     // one line per parameter; an empty day keeps the same lines so the panel does not jump
-    var rec = days[d], has = logged(rec), ratio = has ? kna(rec) : null;
+    var rec = days[d], has = logged(rec);
     $('day-name').textContent = dayLabel(d) + (has ? '' : ' · no entry');
     var out = $('day-detail'); out.textContent = '';
     var sc = has ? dayScore(rec) : null;
     [['Score', sc != null ? fmtScore(sc) + ' / ' + SCORE_MAX : '–']]
       .concat(RATINGS.map(function (r) { var v = has ? rating(rec, r.k) : null; return [r.name, v != null ? LEVELS[v] : '–']; }))
       .concat([
-        ['K : Na', ratio != null ? fmtRatio(ratio) + ' : 1' : '–'],
         ['Activity', has ? ACTS.filter(function (a) { return did(rec, a.k); }).map(function (a) { return a.name; }).join(', ') || 'None' : '–']
       ]).forEach(function (p) {
         out.appendChild(el('dt', '', p[0])); out.appendChild(el('dd', '', p[1]));
       });
-    $('open-day').hidden = S.example;
   }
 
   function renderAll() { renderLog(); if (S.tab === 'patterns') renderPatterns(); }
@@ -1910,8 +1860,6 @@ details > .nuts,details > .goals{margin-top:10px}
     });
     $('open-day').onclick = function () { S.date = windowDates()[S.sel]; setTab('log'); };
 
-    $('example-on').onclick = function () { S.example = true; renderPatterns(); };
-    $('example-off').onclick = function () { S.example = false; renderPatterns(); };
 
     $('gem-key').onchange = function () {
       G.key = this.value.trim(); saveGemini(); renderGemini();
